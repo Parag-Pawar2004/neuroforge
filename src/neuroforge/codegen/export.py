@@ -145,7 +145,16 @@ def benchmark_onnx(path: str | Path, inputs: tuple[np.ndarray, ...], runs: int =
 
 def quantize_onnx(src: str | Path, dst: str | Path) -> Path:
     """Dynamic int8 quantization of weights (accuracy drop should be reported by the caller)."""
+    import tempfile
+
+    import onnx
     from onnxruntime.quantization import QuantType, quantize_dynamic
 
-    quantize_dynamic(str(src), str(dst), weight_type=QuantType.QInt8)
+    with tempfile.TemporaryDirectory() as tmp:
+        prepped = Path(tmp) / "prep.onnx"
+        # dynamo-exported graphs carry stale value_info that breaks shape inference during quantization
+        model = onnx.load(str(src))
+        del model.graph.value_info[:]
+        onnx.save_model(model, str(prepped))
+        quantize_dynamic(str(prepped), str(dst), weight_type=QuantType.QInt8)
     return Path(dst)

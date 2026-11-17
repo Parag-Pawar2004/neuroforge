@@ -44,13 +44,13 @@ docker compose up                     # same server in a container (set ANTHROPI
 | **Delivery** | One-click FastAPI + Dockerfile + ONNX + preprocessing bundle with schema validation and a simple drift warning; `.nfproj` sharing |
 | **Copilot** | Sentence → graph/patch. The compiler validates every proposal and feeds diagnostics back for up to 3 retries ([ADR 4](docs/adr/0004-compiler-guards-the-llm.md)). Claude via `ANTHROPIC_API_KEY`, or an offline rule-based fallback |
 | **Experiments** | SQLite run store: IR snapshot + hash, dataset fingerprint, config, seed, git commit, per-epoch history; run comparison with graph/config diff |
-| **UI** | Dependency-free SVG canvas (drag, wire, live shapes on every edge, inline diagnostics with *Apply fix*, generated-code pane, copilot box) and a 2-step Guided wizard with live loss curves, an update-ratio heatmap and a traffic light |
+| **UI** | Dependency-free SVG canvas (drag, wire, live shapes on every edge, inline diagnostics with *Apply fix*, generated-code pane, copilot box) and a Guided wizard with live loss curves, an update-ratio heatmap and a traffic light |
 
 ## Evidence (reproduce all of it)
 
 | Claim | Result | How |
 |---|---|---|
-| Test suite | **61 tests pass, 90 % line coverage**, ruff + mypy clean | `pytest --cov=neuroforge` |
+| Test suite | **62 tests pass, 90 % line coverage**, ruff + mypy clean | `pytest --cov=neuroforge` |
 | Random valid graphs compile and meta-inferred shapes equal the real forward pass | **1,500 / 1,500** Hypothesis graphs (MLP, CNN, attention; residual/concat/gating branches) | `NF_FUZZ_EXAMPLES=1500 pytest tests/test_compiler.py -k fuzz_valid` |
 | Triple equivalence (in-app = generated `.py` = `torch.export` = ONNX, max \|Δ\| ≤ 1e-5, batch sizes 1 and 5) | **100 / 100** random graphs + all 5 example projects | `NF_FUZZ_EXAMPLES=100 pytest tests/test_codegen.py -k fuzz_triple` |
 | Compile speed | **~37 ms** for a 100-node graph on CPU (budget 200 ms, asserted in a test) | `tests/test_compiler.py::test_compile_speed_100_nodes` |

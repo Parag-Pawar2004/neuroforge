@@ -205,7 +205,11 @@ def test_meta_and_hand_rules_agree_for_every_op():
         assert spec.json_schema()
 
 
-@settings(max_examples=int(os.environ.get("NF_FUZZ_EXAMPLES", "60")), deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@settings(
+    max_examples=int(os.environ.get("NF_FUZZ_EXAMPLES", "60")),
+    deadline=None,
+    suppress_health_check=[HealthCheck.too_slow],
+)
 @given(valid_graphs())
 def test_fuzz_valid_graphs_compile_and_meta_equals_real_forward(g):
     res = compile_graph(g)

@@ -113,3 +113,23 @@ def test_multi_input_multi_output_export():
     res = compile_graph(g)
     assert res.ok
     assert check_equivalence(res.build_module()).ok
+
+
+def test_onnx_benchmark_and_int8_quantization(tmp_path):
+    import numpy as np
+
+    from neuroforge.codegen.export import benchmark_onnx, export_all, quantize_onnx
+
+    m = compile_graph(load(ROOT / "examples" / "residual_mlp.nfproj")).build_module().eval()
+    files = export_all(m, tmp_path, formats=("onnx",))
+    x = m.example_inputs(batch=1)[0].numpy()
+    lat = benchmark_onnx(files.files["onnx"], (x,), runs=20)
+    assert 0 < lat["p50_ms"] <= lat["p95_ms"]
+    q = quantize_onnx(files.files["onnx"], tmp_path / "model_int8.onnx")
+    from neuroforge.codegen.export import onnx_session
+
+    base = onnx_session(files.files["onnx"])
+    ref = base.run(None, {base.get_inputs()[0].name: x})[0]
+    quant = onnx_session(q)
+    out = quant.run(None, {quant.get_inputs()[0].name: x})[0]
+    assert np.max(np.abs(ref - out)) < 0.5  # int8 is approximate; the drop should be reported, not hidden
