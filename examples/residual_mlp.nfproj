@@ -1,0 +1,439 @@
+{
+  "format": "nfproj",
+  "version": 1,
+  "graph": {
+    "ir_version": 2,
+    "name": "residual_mlp",
+    "inputs": [
+      "x"
+    ],
+    "outputs": [
+      "out"
+    ],
+    "nodes": [
+      {
+        "id": "x",
+        "op": "Input",
+        "params": {
+          "shape": [
+            20
+          ]
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "fc1",
+        "op": "Dense",
+        "params": {
+          "out_features": 64
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "act1",
+        "op": "GELU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "norm1",
+        "op": "LayerNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "drop1",
+        "op": "Dropout",
+        "params": {
+          "p": 0.2
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "fc2",
+        "op": "Dense",
+        "params": {
+          "out_features": 64
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "act2",
+        "op": "GELU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "norm2",
+        "op": "LayerNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "drop2",
+        "op": "Dropout",
+        "params": {
+          "p": 0.2
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "res2",
+        "op": "Add",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "fc3",
+        "op": "Dense",
+        "params": {
+          "out_features": 64
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "act3",
+        "op": "GELU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "norm3",
+        "op": "LayerNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "drop3",
+        "op": "Dropout",
+        "params": {
+          "p": 0.2
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "res3",
+        "op": "Add",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "fc4",
+        "op": "Dense",
+        "params": {
+          "out_features": 64
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "act4",
+        "op": "GELU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "norm4",
+        "op": "LayerNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "drop4",
+        "op": "Dropout",
+        "params": {
+          "p": 0.2
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "res4",
+        "op": "Add",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "out",
+        "op": "Dense",
+        "params": {
+          "out_features": 3
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      }
+    ],
+    "edges": [
+      {
+        "src": {
+          "node": "x",
+          "port": 0
+        },
+        "dst": {
+          "node": "fc1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "fc1",
+          "port": 0
+        },
+        "dst": {
+          "node": "act1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "act1",
+          "port": 0
+        },
+        "dst": {
+          "node": "norm1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "norm1",
+          "port": 0
+        },
+        "dst": {
+          "node": "drop1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "drop1",
+          "port": 0
+        },
+        "dst": {
+          "node": "fc2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "fc2",
+          "port": 0
+        },
+        "dst": {
+          "node": "act2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "act2",
+          "port": 0
+        },
+        "dst": {
+          "node": "norm2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "norm2",
+          "port": 0
+        },
+        "dst": {
+          "node": "drop2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "drop2",
+          "port": 0
+        },
+        "dst": {
+          "node": "res2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "drop1",
+          "port": 0
+        },
+        "dst": {
+          "node": "res2",
+          "port": 1
+        }
+      },
+      {
+        "src": {
+          "node": "res2",
+          "port": 0
+        },
+        "dst": {
+          "node": "fc3",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "fc3",
+          "port": 0
+        },
+        "dst": {
+          "node": "act3",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "act3",
+          "port": 0
+        },
+        "dst": {
+          "node": "norm3",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "norm3",
+          "port": 0
+        },
+        "dst": {
+          "node": "drop3",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "drop3",
+          "port": 0
+        },
+        "dst": {
+          "node": "res3",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "res2",
+          "port": 0
+        },
+        "dst": {
+          "node": "res3",
+          "port": 1
+        }
+      },
+      {
+        "src": {
+          "node": "res3",
+          "port": 0
+        },
+        "dst": {
+          "node": "fc4",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "fc4",
+          "port": 0
+        },
+        "dst": {
+          "node": "act4",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "act4",
+          "port": 0
+        },
+        "dst": {
+          "node": "norm4",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "norm4",
+          "port": 0
+        },
+        "dst": {
+          "node": "drop4",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "drop4",
+          "port": 0
+        },
+        "dst": {
+          "node": "res4",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "res3",
+          "port": 0
+        },
+        "dst": {
+          "node": "res4",
+          "port": 1
+        }
+      },
+      {
+        "src": {
+          "node": "res4",
+          "port": 0
+        },
+        "dst": {
+          "node": "out",
+          "port": 0
+        }
+      }
+    ],
+    "meta": {}
+  }
+}

@@ -1,0 +1,54 @@
+# Architecture
+
+```mermaid
+flowchart TB
+  subgraph UI["Web app (vanilla JS + SVG canvas)"]
+    G["Guided wizard"]; S["Studio canvas"]; T["Telemetry"]
+  end
+  UI -- "REST" --> API
+  UI <-- "WebSocket (live metrics)" --> API
+  subgraph API["FastAPI (server/)"]
+    R1["/api/compile /fix /codegen /export"]; R2["/api/datasets /runs"]; R3["/api/copilot"]
+  end
+  R1 -- "in-process, sync (ms)" --> CORE
+  R2 -- "job queue (1 worker/slot, cancellable)" --> ENG
+  R3 --> COP["copilot/ LLM + retry loop"] --> CORE
+  subgraph CORE["compiler + codegen (pure library, no web imports)"]
+    IR["ir/ Graph IR v2"] --> V["validate"] --> SH["shape inference (meta device)"] --> CA["canonicalize"] --> FU["fusion hints"] --> CO["cost"] --> LO["lowering: GraphModule, .py, .pt2, ONNX"]
+  end
+  subgraph ENG["data + engine"]
+    D["ingest, profile, roles, leakage, splits, preprocessing"] --> TR["trainer + LR finder + telemetry"] --> AD["advisor"]
+    D --> BL["baseline"]
+    TR --> RP["explain, model card, serve generator"]
+  end
+  ENG --> CORE
+  ENG --> DB[("SQLite run store + artifacts")]
+```
+
+## Principles
+
+* **`neuroforge.ir`, `ops`, `compiler`, `codegen` import nothing from the web or UI.** The CLI
+  (`neuroforge compile graph.nfproj --emit py`) proves it and drives the tests.
+* **Passes are pure functions** `Graph -> (Graph, [Diagnostic])`. `compile_graph` composes them and never raises
+  for user mistakes: inspect `result.ok`.
+* **Ops are registered once** (`ops/registry.py`) with a param schema, input arity, shape rule, `build()`, a code
+  template, FLOPs, a description and a plain-English explanation. The Studio's inspector forms are generated
+  from the param JSON-schema, so adding an op is one registration.
+* **Meta device is the shape engine.** Each node is built on `torch.device("meta")` and a meta tensor is pushed
+  through it in topological order (zero memory/compute). The hand-written rule runs first as a precondition
+  (friendly NF02xx messages) and is the fallback for ops that are not meta-compatible; a contract test asserts
+  both agree for every op, and `NF0290` fires at runtime if they ever disagree.
+* **Triple equivalence.** The in-app `GraphModule`, the generated `.py` (loaded fresh with the saved
+  `.safetensors`), the `torch.export` program and the ONNX model are compared on random inputs at several
+  batch sizes. CI asserts `max |Δ| ≤ 1e-5`; the Export tab shows the number.
+* **Training is a loop we own** (`engine/trainer.py`): AMP, clipping, accumulation, schedulers, early stopping,
+  best-checkpoint restore, seeded shuffles and weight init, resumable checkpoints (including RNG state).
+* **Telemetry measures the right thing**: parameter-gradient norms read after `scaler.unscale_`, the real
+  update-to-weight ratio around `optimizer.step`, and sampled forward hooks for activation stats.
+
+## Data flow of Guided mode
+
+`CSV → profile → roles (ID/constant/date/text excluded, overridable) → split (stratified or time-ordered, seeded)
+→ leakage guards → preprocessing fit on train only → gradient-boosting baseline → recommended graph → compile
+→ LR finder → train with telemetry → Advisor → test metrics + bootstrap CI + Integrated Gradients → export +
+equivalence → model card + FastAPI/Docker server → run recorded in SQLite`.

@@ -1,0 +1,222 @@
+{
+  "format": "nfproj",
+  "version": 1,
+  "graph": {
+    "ir_version": 2,
+    "name": "attention_block",
+    "inputs": [
+      "x"
+    ],
+    "outputs": [
+      "head"
+    ],
+    "nodes": [
+      {
+        "id": "x",
+        "op": "Input",
+        "params": {
+          "shape": [
+            16,
+            32
+          ]
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "ln1",
+        "op": "LayerNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "attn",
+        "op": "SelfAttention",
+        "params": {
+          "heads": 4
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "res1",
+        "op": "Add",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "ln2",
+        "op": "LayerNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "ff1",
+        "op": "Dense",
+        "params": {
+          "out_features": 64
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "ff_act",
+        "op": "GELU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "ff2",
+        "op": "Dense",
+        "params": {
+          "out_features": 32
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "res2",
+        "op": "Add",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "head",
+        "op": "Dense",
+        "params": {
+          "out_features": 5
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      }
+    ],
+    "edges": [
+      {
+        "src": {
+          "node": "x",
+          "port": 0
+        },
+        "dst": {
+          "node": "ln1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "ln1",
+          "port": 0
+        },
+        "dst": {
+          "node": "attn",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "attn",
+          "port": 0
+        },
+        "dst": {
+          "node": "res1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "x",
+          "port": 0
+        },
+        "dst": {
+          "node": "res1",
+          "port": 1
+        }
+      },
+      {
+        "src": {
+          "node": "res1",
+          "port": 0
+        },
+        "dst": {
+          "node": "ln2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "ln2",
+          "port": 0
+        },
+        "dst": {
+          "node": "ff1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "ff1",
+          "port": 0
+        },
+        "dst": {
+          "node": "ff_act",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "ff_act",
+          "port": 0
+        },
+        "dst": {
+          "node": "ff2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "ff2",
+          "port": 0
+        },
+        "dst": {
+          "node": "res2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "res1",
+          "port": 0
+        },
+        "dst": {
+          "node": "res2",
+          "port": 1
+        }
+      },
+      {
+        "src": {
+          "node": "res2",
+          "port": 0
+        },
+        "dst": {
+          "node": "head",
+          "port": 0
+        }
+      }
+    ],
+    "meta": {}
+  }
+}

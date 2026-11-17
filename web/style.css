@@ -1,0 +1,25 @@
+:root{--bg:#0f1318;--panel:#171d25;--line:#2a3340;--text:#e6ebf2;--muted:#8b97a8;--accent:#6ea8ff;--ok:#4cc38a;--warn:#f0b429;--err:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:24px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{font-size:18px;letter-spacing:.3px}.brand b{color:var(--accent)}.ver{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:1px 5px;border-radius:8px}
+nav{display:flex;gap:6px;flex:1}.tab,button{background:#222b36;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}button:disabled{opacity:.45;cursor:default}.tab.active{background:var(--accent);color:#06101f;border-color:var(--accent)}
+.pill{padding:3px 10px;border-radius:12px;background:#222b36;font-size:12px}.pill.ok{background:#12301f;color:var(--ok)}.pill.bad{background:#3a1717;color:var(--err)}
+#tab-studio{display:grid;grid-template-columns:200px 1fr 340px;height:calc(100vh - 54px)}
+aside{background:var(--panel);overflow:auto;padding:10px;border-right:1px solid var(--line)}#inspector{border-left:1px solid var(--line);border-right:0}
+h2,h3{margin:12px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+#palette-list button,#example-list button{display:block;width:100%;text-align:left;margin:3px 0}.cat{font-size:11px;color:var(--muted);margin-top:8px}
+#canvas-wrap{position:relative;overflow:hidden}#canvas{width:100%;height:100%;background:radial-gradient(#222b36 1px,transparent 1px) 0 0/22px 22px}
+.hint{position:absolute;left:10px;top:8px;font-size:11px;color:var(--muted);z-index:2;pointer-events:none}
+.node rect{fill:#1d2530;stroke:#3a4658;stroke-width:1.2;rx:8}.node.sel rect{stroke:var(--accent);stroke-width:2}.node.err rect{stroke:var(--err);stroke-width:2}.node.warn rect{stroke:var(--warn)}
+.node text{fill:var(--text);font-size:12px;pointer-events:none}.node .op{fill:var(--muted);font-size:10px}.node .shape{fill:var(--ok);font-size:10px;font-family:monospace}
+.port{fill:#3a4658;stroke:#8b97a8;cursor:crosshair}.port:hover,.port.armed{fill:var(--accent)}.edge{stroke:#5d6b80;stroke-width:1.6;fill:none}.edge.sel{stroke:var(--accent)}.edge.bad{stroke:var(--err)}.elabel{fill:var(--muted);font-size:9px;font-family:monospace}
+.muted{color:var(--muted)}pre{background:#0b0f14;border:1px solid var(--line);border-radius:6px;padding:8px;overflow:auto;font:11px/1.4 ui-monospace,monospace;max-height:280px;white-space:pre}
+textarea,input,select{background:#0b0f14;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;width:100%}label{display:block;margin:6px 0}
+.diag{border-left:3px solid var(--err);padding:4px 8px;margin:6px 0;background:#1d1517;border-radius:4px;font-size:12px}.diag.warning{border-color:var(--warn);background:#1f1b12}.diag.info{border-color:var(--accent);background:#121a26}
+.diag code{font:11px ui-monospace,monospace;color:var(--muted)}.diag pre{margin:4px 0;max-height:120px}.field{display:grid;grid-template-columns:110px 1fr;gap:6px;align-items:center;margin:4px 0}
+#tab-guided{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}.panel.wide{grid-column:1/-1}
+.light{display:inline-block;padding:6px 14px;border-radius:20px;font-weight:600;background:#222b36}.light.green{background:#12301f;color:var(--ok)}.light.yellow{background:#33290d;color:var(--warn)}.light.red{background:#3a1717;color:var(--err)}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left}.bar{height:8px;background:var(--accent);border-radius:4px}
+#loss-chart{width:100%;background:#0b0f14;border:1px solid var(--line);border-radius:6px}#heat{width:100%;border:1px solid var(--line);border-radius:6px;background:#0b0f14}
+.msg{margin:3px 0;padding:4px 8px;border-left:3px solid var(--warn);background:#1f1b12;border-radius:4px;font-size:13px}

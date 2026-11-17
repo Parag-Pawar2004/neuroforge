@@ -1,0 +1,11 @@
+services:
+  neuroforge:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      # optional: enables the Claude-backed copilot (otherwise the offline rule-based copilot is used)
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - nf_data:/data
+volumes:
+  nf_data:

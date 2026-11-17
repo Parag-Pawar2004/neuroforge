@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroForge Studio</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">Neuro<b>Forge</b> <span class="ver">v2</span></div>
+  <nav>
+    <button class="tab active" data-tab="studio">Studio</button>
+    <button class="tab" data-tab="guided">Guided</button>
+    <button class="tab" data-tab="runs">Runs</button>
+  </nav>
+  <div id="compile-status" class="pill">compiling…</div>
+</header>
+
+<main id="tab-studio" class="tabpane">
+  <aside id="palette"><h3>Blocks</h3><div id="palette-list"></div>
+    <h3>Examples</h3><div id="example-list"></div>
+    <h3>Project</h3>
+    <button id="btn-import">Import .nfproj</button><input type="file" id="file-import" accept=".nfproj,.json" hidden>
+    <button id="btn-save">Save .nfproj</button>
+  </aside>
+  <section id="canvas-wrap">
+    <div class="hint">Click a block's right dot, then another block's left dot to wire. Drag to move. Select + Delete removes.</div>
+    <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+  </section>
+  <aside id="inspector">
+    <h3>Inspector</h3><div id="inspect-body" class="muted">Select a block.</div>
+    <h3>Diagnostics</h3><div id="diags" class="muted">–</div>
+    <h3>Cost</h3><div id="cost" class="muted">–</div>
+    <h3>Copilot</h3>
+    <textarea id="copilot-input" rows="2" placeholder="e.g. small CNN for 10 image classes"></textarea>
+    <button id="btn-copilot">Ask copilot</button><div id="copilot-log" class="muted"></div>
+    <h3>Generated code</h3><pre id="code">–</pre>
+    <button id="btn-export">Export + prove equivalence</button><div id="export-out" class="muted"></div>
+  </aside>
+</main>
+
+<main id="tab-guided" class="tabpane" hidden>
+  <section class="panel">
+    <h2>1. Upload your data</h2>
+    <input type="file" id="csv-file" accept=".csv,.tsv,.parquet">
+    <div id="profile"></div>
+    <label>Column to predict <select id="target"></select></label>
+    <div id="health"></div>
+    <h2>2. Train</h2>
+    <label>Max epochs <input type="number" id="epochs" value="60" min="1" max="500"></label>
+    <button id="btn-train" disabled>Train a model</button>
+    <button id="btn-cancel" disabled>Cancel</button>
+    <div id="stage" class="muted"></div>
+  </section>
+  <section class="panel">
+    <h2>Training</h2>
+    <div id="light" class="light">–</div>
+    <svg id="loss-chart" viewBox="0 0 400 160"></svg>
+    <h3>Update-to-weight ratio per layer (healthy ≈ 1e-3)</h3>
+    <canvas id="heat" width="400" height="120"></canvas>
+    <h2>3. Understand &amp; ship</h2>
+    <div id="result"></div>
+  </section>
+</main>
+
+<main id="tab-runs" class="tabpane" hidden>
+  <section class="panel wide">
+    <h2>Runs</h2><button id="btn-refresh">Refresh</button>
+    <table id="runs-table"><thead><tr><th></th><th>id</th><th>name</th><th>status</th><th>graph hash</th><th>test</th></tr></thead><tbody></tbody></table>
+    <button id="btn-compare">Compare selected (2)</button>
+    <pre id="compare-out">–</pre>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

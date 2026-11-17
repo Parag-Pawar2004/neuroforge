@@ -1,0 +1,50 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule:
+    - cron: "0 5 * * 1"   # weekly: heavier fuzzing + benchmarks
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { python: ["3.11", "3.12"] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ matrix.python }}", cache: pip }
+      - name: Install (CPU torch)
+        run: |
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu torch
+          pip install -e ".[dev]"
+      - run: ruff check src tests benchmarks examples
+      - run: ruff format --check src tests benchmarks examples
+      - run: mypy src/neuroforge
+      - name: Tests (incl. property-based fuzzing + triple equivalence)
+        env:
+          NF_FUZZ_EXAMPLES: ${{ github.event_name == 'schedule' && '1000' || '25' }}
+        run: pytest --cov=neuroforge --cov-report=term --cov-fail-under=85
+
+  frontend-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node --check web/app.js
+
+  benchmarks:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: |
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu torch
+          pip install -e ".[explain]"
+      - run: python benchmarks/run_benchmarks.py
+      - uses: actions/upload-artifact@v4
+        with: { name: benchmark-results, path: benchmarks/RESULTS.md }

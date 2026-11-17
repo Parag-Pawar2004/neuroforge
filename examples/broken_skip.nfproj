@@ -1,0 +1,458 @@
+{
+  "format": "nfproj",
+  "version": 1,
+  "graph": {
+    "ir_version": 2,
+    "name": "broken_skip",
+    "inputs": [
+      "x"
+    ],
+    "outputs": [
+      "head"
+    ],
+    "nodes": [
+      {
+        "id": "x",
+        "op": "Input",
+        "params": {
+          "shape": [
+            3,
+            32,
+            32
+          ]
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "stem",
+        "op": "Conv2D",
+        "params": {
+          "out_channels": 16,
+          "kernel_size": 3,
+          "padding": 1
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "stem_bn",
+        "op": "BatchNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "stem_act",
+        "op": "ReLU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b1_conv1",
+        "op": "Conv2D",
+        "params": {
+          "out_channels": 16,
+          "kernel_size": 3,
+          "padding": 1
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b1_bn1",
+        "op": "BatchNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b1_act",
+        "op": "ReLU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b1_conv2",
+        "op": "Conv2D",
+        "params": {
+          "out_channels": 16,
+          "kernel_size": 3,
+          "padding": 1
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b1_bn2",
+        "op": "BatchNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b1_add",
+        "op": "Add",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b1_out",
+        "op": "ReLU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "pool",
+        "op": "MaxPool2D",
+        "params": {
+          "kernel_size": 2
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b2_conv1",
+        "op": "Conv2D",
+        "params": {
+          "out_channels": 32,
+          "kernel_size": 3,
+          "padding": 1,
+          "stride": 2
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b2_bn1",
+        "op": "BatchNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b2_act",
+        "op": "ReLU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b2_conv2",
+        "op": "Conv2D",
+        "params": {
+          "out_channels": 32,
+          "kernel_size": 3,
+          "padding": 1
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b2_bn2",
+        "op": "BatchNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b2_add",
+        "op": "Add",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "b2_out",
+        "op": "ReLU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "gap",
+        "op": "GlobalAvgPool2D",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "drop",
+        "op": "Dropout",
+        "params": {
+          "p": 0.2
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "head",
+        "op": "Dense",
+        "params": {
+          "out_features": 10
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      }
+    ],
+    "edges": [
+      {
+        "src": {
+          "node": "x",
+          "port": 0
+        },
+        "dst": {
+          "node": "stem",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "stem",
+          "port": 0
+        },
+        "dst": {
+          "node": "stem_bn",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "stem_bn",
+          "port": 0
+        },
+        "dst": {
+          "node": "stem_act",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "stem_act",
+          "port": 0
+        },
+        "dst": {
+          "node": "b1_conv1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "b1_conv1",
+          "port": 0
+        },
+        "dst": {
+          "node": "b1_bn1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "b1_bn1",
+          "port": 0
+        },
+        "dst": {
+          "node": "b1_act",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "b1_act",
+          "port": 0
+        },
+        "dst": {
+          "node": "b1_conv2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "b1_conv2",
+          "port": 0
+        },
+        "dst": {
+          "node": "b1_bn2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "b1_out",
+          "port": 0
+        },
+        "dst": {
+          "node": "pool",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "pool",
+          "port": 0
+        },
+        "dst": {
+          "node": "b2_conv1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "b2_conv1",
+          "port": 0
+        },
+        "dst": {
+          "node": "b2_bn1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "b2_bn1",
+          "port": 0
+        },
+        "dst": {
+          "node": "b2_act",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "b2_act",
+          "port": 0
+        },
+        "dst": {
+          "node": "b2_conv2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "b2_conv2",
+          "port": 0
+        },
+        "dst": {
+          "node": "b2_bn2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "b2_out",
+          "port": 0
+        },
+        "dst": {
+          "node": "gap",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "gap",
+          "port": 0
+        },
+        "dst": {
+          "node": "drop",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "drop",
+          "port": 0
+        },
+        "dst": {
+          "node": "head",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "b1_add",
+          "port": 0
+        },
+        "dst": {
+          "node": "b1_out",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "b2_add",
+          "port": 0
+        },
+        "dst": {
+          "node": "b2_out",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "b1_bn2",
+          "port": 0
+        },
+        "dst": {
+          "node": "b1_add",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "stem_act",
+          "port": 0
+        },
+        "dst": {
+          "node": "b1_add",
+          "port": 1
+        }
+      },
+      {
+        "src": {
+          "node": "b2_bn2",
+          "port": 0
+        },
+        "dst": {
+          "node": "b2_add",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "pool",
+          "port": 0
+        },
+        "dst": {
+          "node": "b2_add",
+          "port": 1
+        }
+      }
+    ],
+    "meta": {}
+  }
+}

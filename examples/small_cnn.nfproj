@@ -1,0 +1,227 @@
+{
+  "format": "nfproj",
+  "version": 1,
+  "graph": {
+    "ir_version": 2,
+    "name": "small_cnn",
+    "inputs": [
+      "x"
+    ],
+    "outputs": [
+      "out"
+    ],
+    "nodes": [
+      {
+        "id": "x",
+        "op": "Input",
+        "params": {
+          "shape": [
+            1,
+            8,
+            8
+          ]
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "conv1",
+        "op": "Conv2D",
+        "params": {
+          "out_channels": 16,
+          "kernel_size": 3,
+          "padding": 1
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "bn1",
+        "op": "BatchNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "act1",
+        "op": "ReLU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "pool1",
+        "op": "MaxPool2D",
+        "params": {
+          "kernel_size": 2
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "conv2",
+        "op": "Conv2D",
+        "params": {
+          "out_channels": 32,
+          "kernel_size": 3,
+          "padding": 1
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "bn2",
+        "op": "BatchNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "act2",
+        "op": "ReLU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "gap",
+        "op": "GlobalAvgPool2D",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "drop",
+        "op": "Dropout",
+        "params": {
+          "p": 0.2
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "out",
+        "op": "Dense",
+        "params": {
+          "out_features": 10
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      }
+    ],
+    "edges": [
+      {
+        "src": {
+          "node": "x",
+          "port": 0
+        },
+        "dst": {
+          "node": "conv1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "conv1",
+          "port": 0
+        },
+        "dst": {
+          "node": "bn1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "bn1",
+          "port": 0
+        },
+        "dst": {
+          "node": "act1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "act1",
+          "port": 0
+        },
+        "dst": {
+          "node": "pool1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "pool1",
+          "port": 0
+        },
+        "dst": {
+          "node": "conv2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "conv2",
+          "port": 0
+        },
+        "dst": {
+          "node": "bn2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "bn2",
+          "port": 0
+        },
+        "dst": {
+          "node": "act2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "act2",
+          "port": 0
+        },
+        "dst": {
+          "node": "gap",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "gap",
+          "port": 0
+        },
+        "dst": {
+          "node": "drop",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "drop",
+          "port": 0
+        },
+        "dst": {
+          "node": "out",
+          "port": 0
+        }
+      }
+    ],
+    "meta": {}
+  }
+}
