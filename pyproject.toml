@@ -50,7 +50,7 @@ ignore = ["E501", "B008", "SIM108"]
 testpaths = ["tests"]
 addopts = "-p no:cacheprovider"
 filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning", "ignore::FutureWarning"]
-markers = ["slow: end-to-end or heavy tests"]
+markers = ["slow: end-to-end or heavy tests", "e2e: drives a real browser"]
 
 [tool.mypy]
 python_version = "3.12"

@@ -1,8 +1,11 @@
-/* NeuroForge Studio: dependency-free canvas + guided wizard. Talks to the FastAPI backend. */
+/* NeuroForge Studio: dependency-free canvas + guided wizard.
+ * Talks to the FastAPI backend, or to the in-browser engine when window.NF_STATIC is set (browser_backend.js). */
 "use strict";
 const $ = (s, el = document) => el.querySelector(s);
 const NS = "http://www.w3.org/2000/svg";
+const STATIC = !!window.NF_STATIC;
 const api = async (path, body, method) => {
+  if (STATIC) return window.NFBrowser.handle(path, body);
   const r = await fetch(path, body === undefined ? {} : {method: method || "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(body)});
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   return r.json();
@@ -32,6 +35,7 @@ const NODE_W = 150, NODE_H = 46;
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t === b));
   document.querySelectorAll(".tabpane").forEach(p => p.hidden = p.id !== "tab-" + b.dataset.tab);
+  if (b.dataset.tab === "studio") setTimeout(fitView, 0);
   if (b.dataset.tab === "runs") loadRuns();
 });
 
@@ -105,6 +109,7 @@ function inPorts(n) {
 }
 function render() {
   svg.innerHTML = "";
+  const root = el("g", {transform: `translate(${view.x},${view.y}) scale(${view.k})`}, svg);
   const g = state.graph, errNodes = new Set(), warnNodes = new Set();
   (state.result?.diagnostics || []).forEach(d => d.nodes.forEach(n => (d.severity === "error" ? errNodes : warnNodes).add(n)));
   const shapes = state.result?.shapes || {};
@@ -113,15 +118,15 @@ function render() {
     const a = nodeById(e.src.node), b = nodeById(e.dst.node); if (!a || !b) return;
     const [ax, ay] = a.ui_position || [0, 0], [bx, by] = b.ui_position || [0, 0];
     const x1 = ax + NODE_W, y1 = ay + NODE_H / 2, x2 = bx, y2 = by + portY(e.dst.port, inPorts(b));
-    const path = el("path", {d: `M${x1},${y1} C${x1 + 60},${y1} ${x2 - 60},${y2} ${x2},${y2}`, class: "edge" + (state.selectedEdge === i ? " sel" : "") + (errNodes.has(b.id) ? " bad" : ""), "pointer-events": "stroke"}, svg);
+    const path = el("path", {d: `M${x1},${y1} C${x1 + 60},${y1} ${x2 - 60},${y2} ${x2},${y2}`, class: "edge" + (state.selectedEdge === i ? " sel" : "") + (errNodes.has(b.id) ? " bad" : ""), "pointer-events": "stroke"}, root);
     path.style.cursor = "pointer"; path.onclick = ev => { ev.stopPropagation(); state.selectedEdge = i; state.selected = null; render(); };
-    const s = shapes[a.id]; if (s) el("text", {x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 4, class: "elabel", "text-anchor": "middle"}, svg, "[" + s.join(", ") + "]");
+    const s = shapes[a.id]; if (s) el("title", {}, path, `${a.id} → ${b.id}: [${s.join(", ")}]`);
   });
   // nodes
   g.nodes.forEach(n => {
     n.ui_position = n.ui_position || [40, 40];
     const [x, y] = n.ui_position;
-    const grp = el("g", {class: "node" + (state.selected === n.id ? " sel" : "") + (errNodes.has(n.id) ? " err" : warnNodes.has(n.id) ? " warn" : ""), transform: `translate(${x},${y})`}, svg);
+    const grp = el("g", {class: "node" + (state.selected === n.id ? " sel" : "") + (errNodes.has(n.id) ? " err" : warnNodes.has(n.id) ? " warn" : ""), transform: `translate(${x},${y})`}, root);
     el("rect", {width: NODE_W, height: NODE_H}, grp);
     el("text", {x: 10, y: 19}, grp, n.id);
     el("text", {x: 10, y: 34, class: "op"}, grp, n.op + paramSummary(n));
@@ -141,16 +146,40 @@ function paramSummary(n) {
   const v = Object.entries(n.params || {}).filter(([k]) => k !== "shape").map(([k, v]) => `${k}=${v}`).join(",");
   return v ? " · " + v.slice(0, 18) : "";
 }
-let drag = null;
-function startDrag(ev, n) {
-  if (ev.target.classList.contains("port")) return;
-  state.selected = n.id; state.selectedEdge = null;
-  drag = {n, dx: ev.clientX - n.ui_position[0], dy: ev.clientY - n.ui_position[1]};
+// ---- view: pan (drag the background), zoom (wheel), fit
+const view = {x: 0, y: 0, k: 1};
+const toWorld = ev => { const r = svg.getBoundingClientRect(); return [(ev.clientX - r.left - view.x) / view.k, (ev.clientY - r.top - view.y) / view.k]; };
+function fitView() {
+  const ns = state.graph.nodes.filter(n => n.ui_position); if (!ns.length) return;
+  const r = svg.getBoundingClientRect(); if (!r.width) return;
+  const xs = ns.map(n => n.ui_position[0]), ys = ns.map(n => n.ui_position[1]);
+  const x0 = Math.min(...xs) - 30, y0 = Math.min(...ys) - 40, x1 = Math.max(...xs) + NODE_W + 30, y1 = Math.max(...ys) + NODE_H + 30;
+  view.k = Math.min(1.2, Math.max(0.25, Math.min(r.width / (x1 - x0), r.height / (y1 - y0))));
+  view.x = (r.width - (x1 - x0) * view.k) / 2 - x0 * view.k; view.y = Math.max(10, (r.height - (y1 - y0) * view.k) / 2) - y0 * view.k;
   render();
 }
-window.addEventListener("mousemove", ev => { if (drag) { drag.n.ui_position = [ev.clientX - drag.dx, ev.clientY - drag.dy]; render(); } });
-window.addEventListener("mouseup", () => { drag = null; });
-svg.onclick = () => { state.selected = null; state.selectedEdge = null; state.armed = null; render(); };
+let drag = null, pan = null;
+function startDrag(ev, n) {
+  if (ev.target.classList.contains("port")) return;
+  ev.stopPropagation();
+  state.selected = n.id; state.selectedEdge = null;
+  const [wx, wy] = toWorld(ev);
+  drag = {n, dx: wx - n.ui_position[0], dy: wy - n.ui_position[1]};
+  render();
+}
+svg.addEventListener("mousedown", ev => { if (!drag) pan = {sx: ev.clientX, sy: ev.clientY, x: view.x, y: view.y, moved: false}; });
+window.addEventListener("mousemove", ev => {
+  if (drag) { const [wx, wy] = toWorld(ev); drag.n.ui_position = [wx - drag.dx, wy - drag.dy]; render(); }
+  else if (pan) { const dx = ev.clientX - pan.sx, dy = ev.clientY - pan.sy; if (Math.abs(dx) + Math.abs(dy) > 3) pan.moved = true; view.x = pan.x + dx; view.y = pan.y + dy; if (pan.moved) render(); }
+});
+window.addEventListener("mouseup", () => { drag = null; setTimeout(() => { pan = null; }, 0); });
+svg.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const r = svg.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top, k = Math.min(2.5, Math.max(0.2, view.k * Math.exp(-ev.deltaY * 0.0015)));
+  view.x = mx - (mx - view.x) * k / view.k; view.y = my - (my - view.y) * k / view.k; view.k = k; render();
+}, {passive: false});
+svg.onclick = () => { if (pan && pan.moved) return; state.selected = null; state.selectedEdge = null; state.armed = null; render(); };
+$("#btn-fit").onclick = fitView;
 window.addEventListener("keydown", ev => {
   if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
   if (ev.key === "Delete" || ev.key === "Backspace") {
@@ -177,12 +206,13 @@ function renderInspector() {
       inp.onchange = () => setParam(n, k, v.type === "array" ? inp.value.split(",").map(Number) : (v.type === "integer" || v.type === "number" || (v.anyOf && inp.value !== "")) ? Number(inp.value) : inp.value); }
   }
   const learn = html("button", {}, body, "What is this?");
-  learn.onclick = async () => { const e = await api("/api/explain/" + n.op); alert(e.explanation); };
+  const card = html("div", {class: "muted explain"}, body);
+  learn.onclick = async () => { const e = await api("/api/explain/" + n.op); card.textContent = e.explanation; };
   const del = html("button", {}, body, "Delete block"); del.onclick = () => removeNode(n.id);
 }
 function setParam(n, k, v) { n.params[k] = v; changed(); }
 function renameNode(n, name) {
-  if (!name || nodeById(name)) return render();
+  if (!name || nodeById(name) || (window.NFEngine && !window.NFEngine.isValidNodeId(name))) return render();
   const old = n.id; n.id = name;
   state.graph.edges.forEach(e => { if (e.src.node === old) e.src.node = name; if (e.dst.node === old) e.dst.node = name; });
   state.graph.inputs = state.graph.inputs.map(i => i === old ? name : i);
@@ -223,11 +253,24 @@ function layoutNew() {
   const visit = id => { if (depth[id] !== undefined) return depth[id]; const inc = incoming(id); return depth[id] = inc.length ? 1 + Math.max(...inc.map(e => visit(e.src.node))) : 0; };
   const cols = {};
   g.nodes.forEach(n => { const d = visit(n.id); (cols[d] = cols[d] || []).push(n); });
-  Object.entries(cols).forEach(([d, ns]) => ns.forEach((n, i) => { if (!n.ui_position) n.ui_position = [30 + d * 200, 40 + i * 80]; }));
+  // wrap long graphs into bands of at most PER_BAND columns so they stay readable when fitted
+  const depths = Object.keys(cols).map(Number), PER_BAND = 6;
+  let bandTop = 40;
+  for (let band = 0; band * PER_BAND <= Math.max(...depths, 0); band++) {
+    const ds = depths.filter(d => Math.floor(d / PER_BAND) === band);
+    const tallest = Math.max(1, ...ds.map(d => cols[d].length));
+    ds.forEach(d => cols[d].forEach((n, i) => { if (!n.ui_position) n.ui_position = [30 + (d % PER_BAND) * 200, bandTop + i * 80]; }));
+    bandTop += tallest * 80 + 50;
+  }
 }
 
 // ---------------------------------------------------------------- palette, examples, project IO
 async function init() {
+  if (STATIC) {
+    $("#mode-banner").hidden = false;
+    const m = location.hostname.match(/^([^.]+)\.github\.io$/), repo = location.pathname.split("/").filter(Boolean)[0];
+    $("#repo-link").href = m && repo ? `https://github.com/${m[1]}/${repo}` : "https://github.com/";
+  }
   const ops = await api("/api/ops"); ops.forEach(o => state.ops[o.name] = o);
   const list = $("#palette-list"); let cat = null;
   ops.forEach(o => {
@@ -240,7 +283,7 @@ async function init() {
   if (ex.length) loadGraph(await api("/api/examples/" + ex[0])); else compile();
 }
 function loadGraph(proj) {
-  state.graph = proj.graph || proj; layoutNew(); state.selected = null; changed();
+  state.graph = JSON.parse(JSON.stringify(proj.graph || proj)); layoutNew(); state.selected = null; changed(); fitView();
 }
 $("#btn-import").onclick = () => $("#file-import").click();
 $("#file-import").onchange = async ev => { const f = ev.target.files[0]; if (f) loadGraph(JSON.parse(await f.text())); };
@@ -253,63 +296,123 @@ $("#btn-copilot").onclick = async () => {
   try {
     const r = await api("/api/copilot", {prompt: $("#copilot-input").value, graph: state.graph.nodes.length ? state.graph : null});
     log.textContent = r.ok ? `compiled after ${r.attempts} attempt(s)` : "no valid graph: " + r.diagnostics.join(" | ");
-    if (r.ok) { state.graph = r.graph; state.graph.nodes.forEach(n => n.ui_position = null); layoutNew(); changed(); }
+    if (r.ok) { state.graph = r.graph; state.graph.nodes.forEach(n => n.ui_position = null); layoutNew(); changed(); fitView(); }
   } catch (e) { log.textContent = e.message; }
 };
 $("#btn-export").onclick = async () => {
   const out = $("#export-out"); out.textContent = "exporting…";
-  try { const r = await api("/api/export", {graph: state.graph}); out.textContent = r.equivalence.summary + " · " + Object.keys(r.files).join(", "); }
+  try { const r = await api("/api/export", {graph: state.graph}); out.textContent = r.browser ? r.equivalence.summary : r.equivalence.summary + " · " + Object.keys(r.files).join(", "); }
   catch (e) { out.textContent = e.message; }
 };
 
 // ---------------------------------------------------------------- guided mode
-let dataset = null, csvFile = null, ws = null, runId = null;
+let dataset = null, source = null, ws = null, runId = null;
 $("#csv-file").onchange = async ev => {
-  csvFile = ev.target.files[0]; if (!csvFile) return;
+  const f = ev.target.files[0]; if (!f) return;
+  source = {name: f.name, file: f};
   await uploadCsv(null);
 };
-async function uploadCsv(target) {
-  const q = new URLSearchParams({filename: csvFile.name}); if (target) q.set("target", target);
-  const r = await fetch("/api/datasets?" + q, {method: "POST", body: await csvFile.arrayBuffer()});
-  if (!r.ok) { $("#profile").textContent = (await r.json()).detail; return; }
-  dataset = await r.json();
+const sampleSel = $("#sample");
+if (window.NFSamples) {
+  window.NFSamples.list.forEach(s => html("option", {value: s.id}, sampleSel, s.name));
+  sampleSel.onchange = async () => {
+    const s = window.NFSamples.list.find(x => x.id === sampleSel.value); if (!s) return;
+    const text = s.make();
+    source = {name: s.id + ".csv", text};
+    $("#csv-file").value = "";
+    await uploadCsv(null, s.target);
+  };
+} else sampleSel.hidden = true;
+async function uploadCsv(target, preferred) {
+  const q = new URLSearchParams({filename: source.name}); if (target) q.set("target", target);
+  try {
+    if (STATIC) dataset = await api("/api/datasets?" + q, {filename: source.name, text: source.text ?? await source.file.text()});
+    else {
+      const payload = source.text !== undefined ? new TextEncoder().encode(source.text) : await source.file.arrayBuffer();
+      const r = await fetch("/api/datasets?" + q, {method: "POST", body: payload});
+      if (!r.ok) throw new Error((await r.json()).detail);
+      dataset = await r.json();
+    }
+  } catch (e) { $("#profile").textContent = "Could not read the file: " + e.message; return; }
   const p = dataset.profile;
   $("#profile").innerHTML = ""; html("div", {class: "muted"}, $("#profile"), `${p.n_rows.toLocaleString()} rows × ${p.n_cols} columns · ${p.duplicate_rows} duplicate rows`);
   const sel = $("#target");
-  if (!target) { sel.innerHTML = ""; p.columns.forEach(c => html("option", {value: c.name}, sel, c.name)); sel.value = p.columns[p.columns.length - 1].name; sel.onchange = () => uploadCsv(sel.value); return uploadCsv(sel.value); }
-  const h = $("#health"); h.innerHTML = "";
-  html("div", {class: "muted"}, h, `Detected task: ${p.task}`);
-  dataset.health.forEach(m => html("div", {class: "msg"}, h, m));
+  if (!target) {
+    sel.innerHTML = ""; p.columns.forEach(c => html("option", {value: c.name}, sel, c.name));
+    sel.value = preferred && p.columns.some(c => c.name === preferred) ? preferred : p.columns[p.columns.length - 1].name;
+    sel.onchange = () => uploadCsv(sel.value);
+    return uploadCsv(sel.value);
+  }
+  showHealth(p.task, dataset.health, dataset.roles);
   $("#btn-train").disabled = false;
 }
+function showHealth(task, messages, roles) {
+  const h = $("#health"); h.innerHTML = "";
+  if (task) html("div", {class: "muted"}, h, `Detected task: ${task}`);
+  if (roles) {
+    const used = Object.values(roles).filter(r => ["numeric", "categorical", "boolean"].includes(r.role)).map(r => r.name);
+    html("div", {class: "muted"}, h, `Features used (${used.length}): ${used.join(", ")}`);
+  }
+  messages.forEach(m => html("div", {class: "msg"}, h, m));
+}
+function trainingDone() { $("#btn-train").disabled = false; $("#btn-cancel").disabled = true; }
 $("#btn-train").onclick = async () => {
-  const r = await api("/api/runs", {dataset_id: dataset.dataset_id, target: $("#target").value, epochs: +$("#epochs").value});
+  const lr = $("#lr").value === "auto" ? null : +$("#lr").value;
+  $("#result").innerHTML = ""; $("#btn-train").disabled = true; $("#stage").textContent = "starting…";
+  const r = await api("/api/runs", {dataset_id: dataset.dataset_id, target: $("#target").value, epochs: +$("#epochs").value, lr});
   runId = r.run_id; $("#btn-train").disabled = true; $("#btn-cancel").disabled = false;
   $("#result").innerHTML = ""; hist = []; drawCharts();
+  const l = $("#light"); l.className = "light"; l.textContent = "training…";
+  if (STATIC) { window.NFBrowser.subscribe(runId, onEvent); return; }
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws/runs/${runId}`);
   ws.onmessage = m => onEvent(JSON.parse(m.data));
-  ws.onclose = () => { $("#btn-train").disabled = false; $("#btn-cancel").disabled = true; };
+  ws.onclose = trainingDone;
 };
 $("#btn-cancel").onclick = () => runId && api(`/api/runs/${runId}/cancel`, {});
 let hist = [];
 function onEvent(e) {
   if (e.stage === "epoch") { hist.push(e); drawCharts(); $("#stage").textContent = `epoch ${e.epoch + 1} · val ${e.metric_name} ${e.val_metric?.toFixed(3)}`; }
   else if (e.stage === "advice") { const l = $("#light"); l.className = "light " + e.light.light; l.textContent = e.light.label + " — " + e.light.why; }
+  else if (e.stage === "leakage") showHealth(dataset.profile.task, e.messages, dataset.roles);
+  else if (e.stage === "baseline") $("#stage").textContent = "baseline: " + Object.entries(e.metrics).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(" · ");
   else if (e.stage === "error") $("#stage").textContent = "error: " + e.message;
-  else if (e.stage === "finished") finish();
+  else if (e.stage === "finished") { if (STATIC) trainingDone(); finish(); }
   else if (e.stage !== "done") $("#stage").textContent = e.stage + (e.model ? ": " + e.model : "") + (e.lr ? ` (lr ${e.lr.toExponential(1)})` : "");
 }
 async function finish() {
-  const r = await api("/api/runs/" + runId); const res = r.result; if (!res) return;
+  const r = await api("/api/runs/" + runId); const res = r.result; if (!res) { if (r.error) $("#stage").textContent = "error: " + r.error; return; }
+  $("#stage").textContent = `finished: ${res.history ? res.history.length + " epochs" : ""}`;
   const box = $("#result"); box.innerHTML = "";
-  html("p", {}, box, res.comparison);
-  html("div", {class: "muted"}, box, "Test: " + Object.entries(res.test).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(" · "));
-  html("h3", {}, box, "Most influential columns");
-  Object.entries(res.top_features).slice(0, 6).forEach(([k, v]) => { const row = html("div", {}, box, `${k} ${(v * 100).toFixed(1)}%`); html("div", {class: "bar", style: `width:${Math.max(2, v * 100 * 3)}px`}, row); });
-  res.advice.forEach(a => html("div", {class: "msg"}, box, `${a.title}. ${a.suggestion}`));
-  const links = html("p", {}, box);
-  [["MODEL_CARD.md", "Model card"], ["model/model.onnx", "ONNX"], ["model/model.py", "PyTorch .py"], ["graph.json", "Graph"]].forEach(([f, label]) => html("a", {href: `/api/runs/${runId}/files/${f}`, style: "margin-right:12px;color:#6ea8ff"}, links, label));
+  html("p", {class: "verdict"}, box, res.comparison);
+  html("div", {class: "muted"}, box, "Test: " + Object.entries(res.test).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(" · ") +
+    (res.ci ? ` (95% CI ${res.ci[0].toFixed(3)}–${res.ci[1].toFixed(3)})` : ""));
+  html("h3", {}, box, STATIC ? "Most influential columns (permutation importance)" : "Most influential columns");
+  Object.entries(res.top_features).slice(0, 6).forEach(([k, v]) => { const row = html("div", {class: "imp"}, box); html("span", {}, row, `${k} ${(v * 100).toFixed(1)}%`); html("div", {class: "bar", style: `width:${Math.max(2, v * 240)}px`}, row); });
+  res.advice.forEach(a => html("div", {class: "msg"}, box, `${a.title}. ${a.evidence} ${a.suggestion}`));
+  html("h3", {}, box, "Download");
+  const links = html("p", {class: "links"}, box);
+  const files = STATIC
+    ? [["MODEL_CARD.md", "Model card"], ["model.py", "PyTorch model.py"], ["weights.json", "Trained weights"], ["preprocessing.json", "Preprocessing"], ["predict.py", "predict.py"], ["graph.nfproj", "Graph (.nfproj)"]]
+    : [["MODEL_CARD.md", "Model card"], ["model/model.onnx", "ONNX"], ["model/model.py", "PyTorch .py"], ["graph.json", "Graph"]];
+  files.forEach(([f, label]) => {
+    const href = STATIC ? window.NFBrowser.fileUrl(runId, f) : `/api/runs/${runId}/files/${f}`;
+    html("a", {href, download: STATIC ? f : "", class: "dl"}, links, label);
+  });
+  if (STATIC) {  // some embedded viewers block downloads: offer copy as well
+    const copyRow = html("p", {class: "links muted"}, box, "Copy: ");
+    files.forEach(([f]) => {
+      const b = html("button", {class: "copy"}, copyRow, f);
+      b.onclick = async () => {
+        try { await navigator.clipboard.writeText(res.files[f].text); b.textContent = f + " ✓"; }
+        catch (e) { b.textContent = f + " (copy blocked)"; }
+      };
+    });
+  }
+  if (STATIC) {
+    const open = html("button", {}, box, "Open this model in the Studio");
+    open.onclick = () => { loadGraph(res.graph); document.querySelector('.tab[data-tab="studio"]').click(); };
+  }
 }
 function drawCharts() {
   const chart = $("#loss-chart"); chart.innerHTML = "";
@@ -317,7 +420,7 @@ function drawCharts() {
     const all = hist.flatMap(h => [h.train_loss, h.val_loss]).filter(Number.isFinite), hi = Math.max(...all), lo = Math.min(...all);
     const line = (key, color) => { const pts = hist.map((h, i) => `${10 + i * 380 / Math.max(hist.length - 1, 1)},${150 - (h[key] - lo) / (hi - lo || 1) * 135}`).join(" "); el("polyline", {points: pts, fill: "none", stroke: color, "stroke-width": 2}, chart); };
     line("train_loss", "#6ea8ff"); line("val_loss", "#f0b429");
-    el("text", {x: 12, y: 14, fill: "#8b97a8", "font-size": 10}, chart, "train (blue) · validation (amber)");
+    el("text", {x: 12, y: 12, fill: "#8b97a8", "font-size": 7}, chart, "train (blue) · validation (amber)");
   }
   const cv = $("#heat"), ctx = cv.getContext("2d"); ctx.clearRect(0, 0, cv.width, cv.height);
   const layers = [...new Set(hist.flatMap(h => Object.entries(h.telemetry || {}).filter(([, r]) => "update_ratio" in r).map(([l]) => l)))];

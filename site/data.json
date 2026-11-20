@@ -1,0 +1,513 @@
+{
+ "module_attrs": [
+  "T_destination",
+  "add_module",
+  "apply",
+  "bfloat16",
+  "buffers",
+  "call_super_init",
+  "children",
+  "clear",
+  "compile",
+  "cpu",
+  "cuda",
+  "double",
+  "dump_patches",
+  "eval",
+  "extra_repr",
+  "float",
+  "forward",
+  "get_buffer",
+  "get_extra_state",
+  "get_parameter",
+  "get_submodule",
+  "half",
+  "ipu",
+  "items",
+  "keys",
+  "load_state_dict",
+  "modules",
+  "mtia",
+  "named_buffers",
+  "named_children",
+  "named_modules",
+  "named_parameters",
+  "parameters",
+  "pop",
+  "register_backward_hook",
+  "register_buffer",
+  "register_forward_hook",
+  "register_forward_pre_hook",
+  "register_full_backward_hook",
+  "register_full_backward_pre_hook",
+  "register_load_state_dict_post_hook",
+  "register_load_state_dict_pre_hook",
+  "register_module",
+  "register_parameter",
+  "register_state_dict_post_hook",
+  "register_state_dict_pre_hook",
+  "requires_grad_",
+  "set_extra_state",
+  "set_submodule",
+  "share_memory",
+  "state_dict",
+  "to",
+  "to_empty",
+  "train",
+  "type",
+  "update",
+  "values",
+  "xpu",
+  "zero_grad"
+ ],
+ "ops": [
+  {
+   "category": "activation",
+   "description": "A smooth ReLU used in Transformers. A good default for tabular and sequence models.",
+   "explain": "A smooth ReLU used in Transformers. A good default for tabular and sequence models.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "GELU",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "_NoParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "activation",
+   "description": "Like ReLU but lets a small slope through for negatives so neurons never die.",
+   "explain": "Like ReLU but lets a small slope through for negatives so neurons never die.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "LeakyReLU",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "negative_slope": {
+      "default": 0.01,
+      "exclusiveMaximum": 1.0,
+      "minimum": 0.0,
+      "title": "Negative Slope",
+      "type": "number"
+     }
+    },
+    "title": "_LeakyParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "activation",
+   "description": "A smooth, non-monotonic activation: x * tanh(softplus(x)).",
+   "explain": "A smooth, non-monotonic activation: x * tanh(softplus(x)).",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "Mish",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "_NoParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "activation",
+   "description": "Outputs max(0, x). Fast and the default choice, but neurons that only ever see negative values go 'dead'.",
+   "explain": "Outputs max(0, x). Fast and the default choice, but neurons that only ever see negative values go 'dead'.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "ReLU",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "_NoParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "activation",
+   "description": "x * sigmoid(x), a smooth, self-gated activation that often beats ReLU in CNNs.",
+   "explain": "x * sigmoid(x), a smooth, self-gated activation that often beats ReLU in CNNs.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "SiLU",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "_NoParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "activation",
+   "description": "Squashes values into (0, 1). Use for probabilities, avoid in hidden layers.",
+   "explain": "Squashes values into (0, 1). Use for probabilities, avoid in hidden layers.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "Sigmoid",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "_NoParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "activation",
+   "description": "Squashes values into (-1, 1). Can make gradients vanish in deep stacks.",
+   "explain": "Squashes values into (-1, 1). Can make gradients vanish in deep stacks.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "Tanh",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "_NoParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "io",
+   "description": "Where data enters the model. Its shape excludes the batch size.",
+   "explain": "The entry point of your model. If each row of your table has 12 numbers, the input shape is [12].",
+   "max_inputs": 0,
+   "min_inputs": 0,
+   "name": "Input",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "shape": {
+      "description": "Per-sample shape, without the batch dimension",
+      "items": {
+       "type": "integer"
+      },
+      "title": "Shape",
+      "type": "array"
+     }
+    },
+    "required": [
+     "shape"
+    ],
+    "title": "InputParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "layer",
+   "description": "Conv1D: slides small learnable filters over the input to detect local patterns.",
+   "explain": "A convolution looks at a small window (the kernel) and slides it across the input, reusing the same weights everywhere. That is why CNNs need far fewer parameters than Dense layers on images.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "Conv1D",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "bias": {
+      "default": true,
+      "title": "Bias",
+      "type": "boolean"
+     },
+     "kernel_size": {
+      "default": 3,
+      "exclusiveMinimum": 0,
+      "title": "Kernel Size",
+      "type": "integer"
+     },
+     "out_channels": {
+      "exclusiveMinimum": 0,
+      "title": "Out Channels",
+      "type": "integer"
+     },
+     "padding": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Padding",
+      "type": "integer"
+     },
+     "stride": {
+      "default": 1,
+      "exclusiveMinimum": 0,
+      "title": "Stride",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "out_channels"
+    ],
+    "title": "ConvParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "layer",
+   "description": "Conv2D: slides small learnable filters over the input to detect local patterns.",
+   "explain": "A convolution looks at a small window (the kernel) and slides it across the input, reusing the same weights everywhere. That is why CNNs need far fewer parameters than Dense layers on images.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "Conv2D",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "bias": {
+      "default": true,
+      "title": "Bias",
+      "type": "boolean"
+     },
+     "kernel_size": {
+      "default": 3,
+      "exclusiveMinimum": 0,
+      "title": "Kernel Size",
+      "type": "integer"
+     },
+     "out_channels": {
+      "exclusiveMinimum": 0,
+      "title": "Out Channels",
+      "type": "integer"
+     },
+     "padding": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Padding",
+      "type": "integer"
+     },
+     "stride": {
+      "default": 1,
+      "exclusiveMinimum": 0,
+      "title": "Stride",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "out_channels"
+    ],
+    "title": "ConvParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "layer",
+   "description": "Fully-connected layer: every output is a weighted sum of all inputs.",
+   "explain": "A Dense layer mixes all of its inputs together. Stacking Dense layers with activations in between lets the model learn non-linear patterns.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "Dense",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "bias": {
+      "default": true,
+      "title": "Bias",
+      "type": "boolean"
+     },
+     "out_features": {
+      "exclusiveMinimum": 0,
+      "title": "Out Features",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "out_features"
+    ],
+    "title": "DenseParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "layer",
+   "description": "Averages each channel over the whole image, producing one number per channel.",
+   "explain": "Collapses an image feature map to a short vector, a clean bridge from convolutions to a final Dense layer.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "GlobalAvgPool2D",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "EmptyParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "layer",
+   "description": "Keeps the strongest response in each window, shrinking the image.",
+   "explain": "Pooling throws away exact positions and keeps the strongest signal in each window, so the model cares about *what* is there, not exactly *where*.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "MaxPool2D",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "kernel_size": {
+      "default": 2,
+      "exclusiveMinimum": 0,
+      "title": "Kernel Size",
+      "type": "integer"
+     },
+     "stride": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Stride"
+     }
+    },
+    "title": "PoolParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "layer",
+   "description": "Multi-head self-attention: every position looks at every other position.",
+   "explain": "Attention lets each element of a sequence decide which other elements matter to it. Input must be [batch, sequence, features].",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "SelfAttention",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "heads": {
+      "default": 4,
+      "exclusiveMinimum": 0,
+      "title": "Heads",
+      "type": "integer"
+     }
+    },
+    "title": "AttnParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "merge",
+   "description": "Element-wise sum of its inputs (residual / skip connections).",
+   "explain": "Adds two paths together. A residual connection adds the block's input to its output so gradients have a shortcut and very deep models can still train.",
+   "max_inputs": null,
+   "min_inputs": 2,
+   "name": "Add",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "_NoParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "merge",
+   "description": "Joins its inputs along an axis.",
+   "explain": "Stacks several feature vectors or channel maps side by side so later layers see all of them.",
+   "max_inputs": null,
+   "min_inputs": 2,
+   "name": "Concat",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "axis": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Axis",
+      "type": "integer"
+     }
+    },
+    "title": "ConcatParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "merge",
+   "description": "Element-wise product of its inputs (gating).",
+   "explain": "Multiplies two paths. One path can act as a gate that scales the other.",
+   "max_inputs": null,
+   "min_inputs": 2,
+   "name": "Multiply",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "_NoParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "norm",
+   "description": "Normalizes each channel across the batch to stabilize and speed up training.",
+   "explain": "Rescales activations to a steady range so later layers aren't chasing a moving target. Needs batch size > 1 during training.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "BatchNorm",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "EmptyParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "norm",
+   "description": "Normalizes the features of each sample independently (works for any batch size).",
+   "explain": "Like BatchNorm but computed per sample, so it behaves the same in training and inference and is the default in Transformers.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "LayerNorm",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "EmptyParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "regularization",
+   "description": "Randomly switches off a fraction of neurons during training to fight overfitting.",
+   "explain": "During training, Dropout randomly switches off 20% of neurons (if p=0.2) so the model can't memorize the training set. It does nothing at prediction time.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "Dropout",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "p": {
+      "default": 0.2,
+      "exclusiveMaximum": 1.0,
+      "minimum": 0.0,
+      "title": "P",
+      "type": "number"
+     }
+    },
+    "title": "DropoutParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "shape",
+   "description": "Unrolls everything except the batch dimension into one long vector.",
+   "explain": "Turns a [channels, height, width] feature map into one long list of numbers so a Dense layer can read it.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "Flatten",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "EmptyParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "shape",
+   "description": "Passes the input through unchanged (removed by the canonicalizer).",
+   "explain": "Does nothing. Useful as a placeholder while you rewire a graph.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "Identity",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "EmptyParams",
+    "type": "object"
+   }
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+# One-click deploy of the full NeuroForge app (FastAPI + PyTorch) on Render:
+#   https://render.com/deploy?repo=https://github.com/<owner>/<repo>
+services:
+  - type: web
+    name: neuroforge
+    runtime: docker
+    plan: starter            # PyTorch needs more than the free tier's 512 MB
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: NEUROFORGE_HOME
+        value: /data
+      - key: ANTHROPIC_API_KEY   # optional: enables the Claude copilot
+        sync: false
+    disk:
+      name: neuroforge-data
+      mountPath: /data
+      sizeGB: 1

@@ -1,0 +1,2410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroForge Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%236ea8ff%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2216%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 fill=%22%2306101f%22%3ENF%3C/text%3E%3C/svg%3E">
+<meta name="description" content="NeuroForge: a visual neural-architecture compiler and training studio. Runs in your browser.">
+<style>
+:root{--bg:#0f1318;--panel:#171d25;--line:#2a3340;--text:#e6ebf2;--muted:#8b97a8;--accent:#6ea8ff;--ok:#4cc38a;--warn:#f0b429;--err:#ff6b6b}
+[hidden]{display:none!important}*{box-sizing:border-box}html,body{height:100%}body{display:flex;flex-direction:column;margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:24px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{font-size:18px;letter-spacing:.3px}.brand b{color:var(--accent)}.ver{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:1px 5px;border-radius:8px}
+nav{display:flex;gap:6px;flex:1}.tab,button{background:#222b36;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}button:disabled{opacity:.45;cursor:default}.tab.active{background:var(--accent);color:#06101f;border-color:var(--accent)}
+.pill{padding:3px 10px;border-radius:12px;background:#222b36;font-size:12px}.pill.ok{background:#12301f;color:var(--ok)}.pill.bad{background:#3a1717;color:var(--err)}
+#tab-studio{display:grid;grid-template-columns:200px 1fr 340px;flex:1;min-height:0}.tabpane{overflow:auto}
+aside{background:var(--panel);overflow:auto;padding:10px;border-right:1px solid var(--line)}#inspector{border-left:1px solid var(--line);border-right:0}
+h2,h3{margin:12px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+#palette-list button,#example-list button{display:block;width:100%;text-align:left;margin:3px 0}.cat{font-size:11px;color:var(--muted);margin-top:8px}
+#canvas-wrap{position:relative;overflow:hidden}#canvas{width:100%;height:100%;background:radial-gradient(#222b36 1px,transparent 1px) 0 0/22px 22px}
+.hint{position:absolute;left:10px;top:8px;font-size:11px;color:var(--muted);z-index:2;pointer-events:none}
+.node rect{fill:#1d2530;stroke:#3a4658;stroke-width:1.2;rx:8}.node.sel rect{stroke:var(--accent);stroke-width:2}.node.err rect{stroke:var(--err);stroke-width:2}.node.warn rect{stroke:var(--warn)}
+.node text{fill:var(--text);font-size:12px;pointer-events:none}.node .op{fill:var(--muted);font-size:10px}.node .shape{fill:var(--ok);font-size:10px;font-family:monospace}
+.port{fill:#3a4658;stroke:#8b97a8;cursor:crosshair}.port:hover,.port.armed{fill:var(--accent)}.edge{stroke:#5d6b80;stroke-width:1.6;fill:none}.edge.sel{stroke:var(--accent)}.edge.bad{stroke:var(--err)}.elabel{fill:var(--muted);font-size:9px;font-family:monospace}
+.muted{color:var(--muted)}pre{background:#0b0f14;border:1px solid var(--line);border-radius:6px;padding:8px;overflow:auto;font:11px/1.4 ui-monospace,monospace;max-height:280px;white-space:pre}
+textarea,input,select{background:#0b0f14;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;width:100%}label{display:block;margin:6px 0}
+.diag{border-left:3px solid var(--err);padding:4px 8px;margin:6px 0;background:#1d1517;border-radius:4px;font-size:12px}.diag.warning{border-color:var(--warn);background:#1f1b12}.diag.info{border-color:var(--accent);background:#121a26}
+.diag code{font:11px ui-monospace,monospace;color:var(--muted)}.diag pre{margin:4px 0;max-height:120px}.field{display:grid;grid-template-columns:110px 1fr;gap:6px;align-items:center;margin:4px 0}
+#tab-guided,#tab-runs{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px;align-content:start;flex:1;min-height:0}.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}.panel.wide{grid-column:1/-1}
+.light{display:inline-block;padding:6px 14px;border-radius:20px;font-weight:600;background:#222b36}.light.green{background:#12301f;color:var(--ok)}.light.yellow{background:#33290d;color:var(--warn)}.light.red{background:#3a1717;color:var(--err)}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left}.bar{height:8px;background:var(--accent);border-radius:4px}
+#loss-chart{width:100%;background:#0b0f14;border:1px solid var(--line);border-radius:6px}#heat{width:100%;border:1px solid var(--line);border-radius:6px;background:#0b0f14}
+.msg{margin:3px 0;padding:4px 8px;border-left:3px solid var(--warn);background:#1f1b12;border-radius:4px;font-size:13px}
+.banner{background:#121a26;border-bottom:1px solid var(--line);padding:7px 18px;font-size:12.5px;color:var(--muted)}.banner b{color:var(--accent)}.banner a{color:var(--accent);margin-left:8px}
+.verdict{font-size:15px;font-weight:600}.imp{display:flex;align-items:center;gap:10px;margin:3px 0}.imp span{min-width:150px}.links{display:flex;flex-wrap:wrap;gap:8px}
+a.dl{color:var(--accent);border:1px solid var(--line);padding:4px 10px;border-radius:6px;text-decoration:none}a.dl:hover{border-color:var(--accent)}.explain{margin:6px 0;font-size:12px}
+.fit{position:absolute;right:10px;top:6px;z-index:3;padding:3px 10px;font-size:12px}#canvas{cursor:grab}#canvas:active{cursor:grabbing}
+button.copy{padding:3px 8px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Neuro<b>Forge</b> <span class="ver">v2</span></div>
+  <nav>
+    <button class="tab active" data-tab="studio">Studio</button>
+    <button class="tab" data-tab="guided">Guided</button>
+    <button class="tab" data-tab="runs">Runs</button>
+  </nav>
+  <div id="compile-status" class="pill">compiling…</div>
+</header>
+<div id="mode-banner" class="banner" hidden>
+  <b>Browser demo</b>: everything runs locally in your browser, and no data leaves your machine.
+  The full Python app adds ONNX/.pt2 export with an equivalence proof, a gradient-boosting baseline, CNN/attention training and the Claude copilot.
+  <a href="https://github.com/" id="repo-link" target="_blank" rel="noopener">Get the full app</a>
+</div>
+
+<main id="tab-studio" class="tabpane">
+  <aside id="palette"><h3>Blocks</h3><div id="palette-list"></div>
+    <h3>Examples</h3><div id="example-list"></div>
+    <h3>Project</h3>
+    <button id="btn-import">Import .nfproj</button><input type="file" id="file-import" accept=".nfproj,.json" hidden>
+    <button id="btn-save">Save .nfproj</button>
+  </aside>
+  <section id="canvas-wrap">
+    <div class="hint">Click a block's right dot, then another block's left dot to wire. Drag blocks to move, drag the background to pan, scroll to zoom. Select + Delete removes.</div>
+    <button id="btn-fit" class="fit" title="Fit the graph to the view">Fit</button>
+    <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+  </section>
+  <aside id="inspector">
+    <h3>Inspector</h3><div id="inspect-body" class="muted">Select a block.</div>
+    <h3>Diagnostics</h3><div id="diags" class="muted">–</div>
+    <h3>Cost</h3><div id="cost" class="muted">–</div>
+    <h3>Copilot</h3>
+    <textarea id="copilot-input" rows="2" placeholder="e.g. small CNN for 10 image classes"></textarea>
+    <button id="btn-copilot">Ask copilot</button><div id="copilot-log" class="muted"></div>
+    <h3>Generated code</h3><pre id="code">–</pre>
+    <button id="btn-export">Export + prove equivalence</button><div id="export-out" class="muted"></div>
+  </aside>
+</main>
+
+<main id="tab-guided" class="tabpane" hidden>
+  <section class="panel">
+    <h2>1. Upload your data</h2>
+    <input type="file" id="csv-file" accept=".csv,.tsv,.txt">
+    <label>…or try a sample <select id="sample"><option value="">choose a sample dataset</option></select></label>
+    <div id="profile"></div>
+    <label>Column to predict <select id="target"></select></label>
+    <div id="health"></div>
+    <h2>2. Train</h2>
+    <label>Max epochs <input type="number" id="epochs" value="60" min="1" max="500"></label>
+    <label>Learning rate <select id="lr"><option value="auto">auto (LR finder)</option><option value="0.01">1e-2</option><option value="0.003">3e-3</option><option value="0.001">1e-3</option><option value="0.0003">3e-4</option></select></label>
+    <button id="btn-train" disabled>Train a model</button>
+    <button id="btn-cancel" disabled>Cancel</button>
+    <div id="stage" class="muted"></div>
+  </section>
+  <section class="panel">
+    <h2>Training</h2>
+    <div id="light" class="light">–</div>
+    <svg id="loss-chart" viewBox="0 0 400 160"></svg>
+    <h3>Update-to-weight ratio per layer (healthy ≈ 1e-3)</h3>
+    <canvas id="heat" width="400" height="120"></canvas>
+    <h2>3. Understand &amp; ship</h2>
+    <div id="result"></div>
+  </section>
+</main>
+
+<main id="tab-runs" class="tabpane" hidden>
+  <section class="panel wide">
+    <h2>Runs</h2><button id="btn-refresh">Refresh</button>
+    <table id="runs-table"><thead><tr><th></th><th>id</th><th>name</th><th>status</th><th>graph hash</th><th>test</th></tr></thead><tbody></tbody></table>
+    <button id="btn-compare">Compare selected (2)</button>
+    <pre id="compare-out">–</pre>
+  </section>
+</main>
+<script>window.NF_STATIC = true;
+window.NF_DATA = {"module_attrs":["T_destination","add_module","apply","bfloat16","buffers","call_super_init","children","clear","compile","cpu","cuda","double","dump_patches","eval","extra_repr","float","forward","get_buffer","get_extra_state","get_parameter","get_submodule","half","ipu","items","keys","load_state_dict","modules","mtia","named_buffers","named_children","named_modules","named_parameters","parameters","pop","register_backward_hook","register_buffer","register_forward_hook","register_forward_pre_hook","register_full_backward_hook","register_full_backward_pre_hook","register_load_state_dict_post_hook","register_load_state_dict_pre_hook","register_module","register_parameter","register_state_dict_post_hook","register_state_dict_pre_hook","requires_grad_","set_extra_state","set_submodule","share_memory","state_dict","to","to_empty","train","type","update","values","xpu","zero_grad"],"ops":[{"category":"activation","description":"A smooth ReLU used in Transformers. A good default for tabular and sequence models.","explain":"A smooth ReLU used in Transformers. A good default for tabular and sequence models.","max_inputs":1,"min_inputs":1,"name":"GELU","schema":{"additionalProperties":false,"properties":{},"title":"_NoParams","type":"object"}},{"category":"activation","description":"Like ReLU but lets a small slope through for negatives so neurons never die.","explain":"Like ReLU but lets a small slope through for negatives so neurons never die.","max_inputs":1,"min_inputs":1,"name":"LeakyReLU","schema":{"additionalProperties":false,"properties":{"negative_slope":{"default":0.01,"exclusiveMaximum":1.0,"minimum":0.0,"title":"Negative Slope","type":"number"}},"title":"_LeakyParams","type":"object"}},{"category":"activation","description":"A smooth, non-monotonic activation: x * tanh(softplus(x)).","explain":"A smooth, non-monotonic activation: x * tanh(softplus(x)).","max_inputs":1,"min_inputs":1,"name":"Mish","schema":{"additionalProperties":false,"properties":{},"title":"_NoParams","type":"object"}},{"category":"activation","description":"Outputs max(0, x). Fast and the default choice, but neurons that only ever see negative values go 'dead'.","explain":"Outputs max(0, x). Fast and the default choice, but neurons that only ever see negative values go 'dead'.","max_inputs":1,"min_inputs":1,"name":"ReLU","schema":{"additionalProperties":false,"properties":{},"title":"_NoParams","type":"object"}},{"category":"activation","description":"x * sigmoid(x), a smooth, self-gated activation that often beats ReLU in CNNs.","explain":"x * sigmoid(x), a smooth, self-gated activation that often beats ReLU in CNNs.","max_inputs":1,"min_inputs":1,"name":"SiLU","schema":{"additionalProperties":false,"properties":{},"title":"_NoParams","type":"object"}},{"category":"activation","description":"Squashes values into (0, 1). Use for probabilities, avoid in hidden layers.","explain":"Squashes values into (0, 1). Use for probabilities, avoid in hidden layers.","max_inputs":1,"min_inputs":1,"name":"Sigmoid","schema":{"additionalProperties":false,"properties":{},"title":"_NoParams","type":"object"}},{"category":"activation","description":"Squashes values into (-1, 1). Can make gradients vanish in deep stacks.","explain":"Squashes values into (-1, 1). Can make gradients vanish in deep stacks.","max_inputs":1,"min_inputs":1,"name":"Tanh","schema":{"additionalProperties":false,"properties":{},"title":"_NoParams","type":"object"}},{"category":"io","description":"Where data enters the model. Its shape excludes the batch size.","explain":"The entry point of your model. If each row of your table has 12 numbers, the input shape is [12].","max_inputs":0,"min_inputs":0,"name":"Input","schema":{"additionalProperties":false,"properties":{"shape":{"description":"Per-sample shape, without the batch dimension","items":{"type":"integer"},"title":"Shape","type":"array"}},"required":["shape"],"title":"InputParams","type":"object"}},{"category":"layer","description":"Conv1D: slides small learnable filters over the input to detect local patterns.","explain":"A convolution looks at a small window (the kernel) and slides it across the input, reusing the same weights everywhere. That is why CNNs need far fewer parameters than Dense layers on images.","max_inputs":1,"min_inputs":1,"name":"Conv1D","schema":{"additionalProperties":false,"properties":{"bias":{"default":true,"title":"Bias","type":"boolean"},"kernel_size":{"default":3,"exclusiveMinimum":0,"title":"Kernel Size","type":"integer"},"out_channels":{"exclusiveMinimum":0,"title":"Out Channels","type":"integer"},"padding":{"default":0,"minimum":0,"title":"Padding","type":"integer"},"stride":{"default":1,"exclusiveMinimum":0,"title":"Stride","type":"integer"}},"required":["out_channels"],"title":"ConvParams","type":"object"}},{"category":"layer","description":"Conv2D: slides small learnable filters over the input to detect local patterns.","explain":"A convolution looks at a small window (the kernel) and slides it across the input, reusing the same weights everywhere. That is why CNNs need far fewer parameters than Dense layers on images.","max_inputs":1,"min_inputs":1,"name":"Conv2D","schema":{"additionalProperties":false,"properties":{"bias":{"default":true,"title":"Bias","type":"boolean"},"kernel_size":{"default":3,"exclusiveMinimum":0,"title":"Kernel Size","type":"integer"},"out_channels":{"exclusiveMinimum":0,"title":"Out Channels","type":"integer"},"padding":{"default":0,"minimum":0,"title":"Padding","type":"integer"},"stride":{"default":1,"exclusiveMinimum":0,"title":"Stride","type":"integer"}},"required":["out_channels"],"title":"ConvParams","type":"object"}},{"category":"layer","description":"Fully-connected layer: every output is a weighted sum of all inputs.","explain":"A Dense layer mixes all of its inputs together. Stacking Dense layers with activations in between lets the model learn non-linear patterns.","max_inputs":1,"min_inputs":1,"name":"Dense","schema":{"additionalProperties":false,"properties":{"bias":{"default":true,"title":"Bias","type":"boolean"},"out_features":{"exclusiveMinimum":0,"title":"Out Features","type":"integer"}},"required":["out_features"],"title":"DenseParams","type":"object"}},{"category":"layer","description":"Averages each channel over the whole image, producing one number per channel.","explain":"Collapses an image feature map to a short vector, a clean bridge from convolutions to a final Dense layer.","max_inputs":1,"min_inputs":1,"name":"GlobalAvgPool2D","schema":{"additionalProperties":false,"properties":{},"title":"EmptyParams","type":"object"}},{"category":"layer","description":"Keeps the strongest response in each window, shrinking the image.","explain":"Pooling throws away exact positions and keeps the strongest signal in each window, so the model cares about *what* is there, not exactly *where*.","max_inputs":1,"min_inputs":1,"name":"MaxPool2D","schema":{"additionalProperties":false,"properties":{"kernel_size":{"default":2,"exclusiveMinimum":0,"title":"Kernel Size","type":"integer"},"stride":{"anyOf":[{"exclusiveMinimum":0,"type":"integer"},{"type":"null"}],"default":null,"title":"Stride"}},"title":"PoolParams","type":"object"}},{"category":"layer","description":"Multi-head self-attention: every position looks at every other position.","explain":"Attention lets each element of a sequence decide which other elements matter to it. Input must be [batch, sequence, features].","max_inputs":1,"min_inputs":1,"name":"SelfAttention","schema":{"additionalProperties":false,"properties":{"heads":{"default":4,"exclusiveMinimum":0,"title":"Heads","type":"integer"}},"title":"AttnParams","type":"object"}},{"category":"merge","description":"Element-wise sum of its inputs (residual / skip connections).","explain":"Adds two paths together. A residual connection adds the block's input to its output so gradients have a shortcut and very deep models can still train.","max_inputs":null,"min_inputs":2,"name":"Add","schema":{"additionalProperties":false,"properties":{},"title":"_NoParams","type":"object"}},{"category":"merge","description":"Joins its inputs along an axis.","explain":"Stacks several feature vectors or channel maps side by side so later layers see all of them.","max_inputs":null,"min_inputs":2,"name":"Concat","schema":{"additionalProperties":false,"properties":{"axis":{"default":1,"minimum":1,"title":"Axis","type":"integer"}},"title":"ConcatParams","type":"object"}},{"category":"merge","description":"Element-wise product of its inputs (gating).","explain":"Multiplies two paths. One path can act as a gate that scales the other.","max_inputs":null,"min_inputs":2,"name":"Multiply","schema":{"additionalProperties":false,"properties":{},"title":"_NoParams","type":"object"}},{"category":"norm","description":"Normalizes each channel across the batch to stabilize and speed up training.","explain":"Rescales activations to a steady range so later layers aren't chasing a moving target. Needs batch size > 1 during training.","max_inputs":1,"min_inputs":1,"name":"BatchNorm","schema":{"additionalProperties":false,"properties":{},"title":"EmptyParams","type":"object"}},{"category":"norm","description":"Normalizes the features of each sample independently (works for any batch size).","explain":"Like BatchNorm but computed per sample, so it behaves the same in training and inference and is the default in Transformers.","max_inputs":1,"min_inputs":1,"name":"LayerNorm","schema":{"additionalProperties":false,"properties":{},"title":"EmptyParams","type":"object"}},{"category":"regularization","description":"Randomly switches off a fraction of neurons during training to fight overfitting.","explain":"During training, Dropout randomly switches off 20% of neurons (if p=0.2) so the model can't memorize the training set. It does nothing at prediction time.","max_inputs":1,"min_inputs":1,"name":"Dropout","schema":{"additionalProperties":false,"properties":{"p":{"default":0.2,"exclusiveMaximum":1.0,"minimum":0.0,"title":"P","type":"number"}},"title":"DropoutParams","type":"object"}},{"category":"shape","description":"Unrolls everything except the batch dimension into one long vector.","explain":"Turns a [channels, height, width] feature map into one long list of numbers so a Dense layer can read it.","max_inputs":1,"min_inputs":1,"name":"Flatten","schema":{"additionalProperties":false,"properties":{},"title":"EmptyParams","type":"object"}},{"category":"shape","description":"Passes the input through unchanged (removed by the canonicalizer).","explain":"Does nothing. Useful as a placeholder while you rewire a graph.","max_inputs":1,"min_inputs":1,"name":"Identity","schema":{"additionalProperties":false,"properties":{},"title":"EmptyParams","type":"object"}}],"examples":{"attention_block":{"format":"nfproj","version":1,"graph":{"ir_version":2,"name":"attention_block","inputs":["x"],"outputs":["head"],"nodes":[{"id":"x","op":"Input","params":{"shape":[16,32]},"label":null,"ui_position":null,"tune":{}},{"id":"ln1","op":"LayerNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"attn","op":"SelfAttention","params":{"heads":4},"label":null,"ui_position":null,"tune":{}},{"id":"res1","op":"Add","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"ln2","op":"LayerNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"ff1","op":"Dense","params":{"out_features":64},"label":null,"ui_position":null,"tune":{}},{"id":"ff_act","op":"GELU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"ff2","op":"Dense","params":{"out_features":32},"label":null,"ui_position":null,"tune":{}},{"id":"res2","op":"Add","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"head","op":"Dense","params":{"out_features":5},"label":null,"ui_position":null,"tune":{}}],"edges":[{"src":{"node":"x","port":0},"dst":{"node":"ln1","port":0}},{"src":{"node":"ln1","port":0},"dst":{"node":"attn","port":0}},{"src":{"node":"attn","port":0},"dst":{"node":"res1","port":0}},{"src":{"node":"x","port":0},"dst":{"node":"res1","port":1}},{"src":{"node":"res1","port":0},"dst":{"node":"ln2","port":0}},{"src":{"node":"ln2","port":0},"dst":{"node":"ff1","port":0}},{"src":{"node":"ff1","port":0},"dst":{"node":"ff_act","port":0}},{"src":{"node":"ff_act","port":0},"dst":{"node":"ff2","port":0}},{"src":{"node":"ff2","port":0},"dst":{"node":"res2","port":0}},{"src":{"node":"res1","port":0},"dst":{"node":"res2","port":1}},{"src":{"node":"res2","port":0},"dst":{"node":"head","port":0}}],"meta":{}}},"broken_skip":{"format":"nfproj","version":1,"graph":{"ir_version":2,"name":"broken_skip","inputs":["x"],"outputs":["head"],"nodes":[{"id":"x","op":"Input","params":{"shape":[3,32,32]},"label":null,"ui_position":null,"tune":{}},{"id":"stem","op":"Conv2D","params":{"out_channels":16,"kernel_size":3,"padding":1},"label":null,"ui_position":null,"tune":{}},{"id":"stem_bn","op":"BatchNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"stem_act","op":"ReLU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b1_conv1","op":"Conv2D","params":{"out_channels":16,"kernel_size":3,"padding":1},"label":null,"ui_position":null,"tune":{}},{"id":"b1_bn1","op":"BatchNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b1_act","op":"ReLU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b1_conv2","op":"Conv2D","params":{"out_channels":16,"kernel_size":3,"padding":1},"label":null,"ui_position":null,"tune":{}},{"id":"b1_bn2","op":"BatchNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b1_add","op":"Add","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b1_out","op":"ReLU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"pool","op":"MaxPool2D","params":{"kernel_size":2},"label":null,"ui_position":null,"tune":{}},{"id":"b2_conv1","op":"Conv2D","params":{"out_channels":32,"kernel_size":3,"padding":1,"stride":2},"label":null,"ui_position":null,"tune":{}},{"id":"b2_bn1","op":"BatchNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b2_act","op":"ReLU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b2_conv2","op":"Conv2D","params":{"out_channels":32,"kernel_size":3,"padding":1},"label":null,"ui_position":null,"tune":{}},{"id":"b2_bn2","op":"BatchNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b2_add","op":"Add","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b2_out","op":"ReLU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"gap","op":"GlobalAvgPool2D","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"drop","op":"Dropout","params":{"p":0.2},"label":null,"ui_position":null,"tune":{}},{"id":"head","op":"Dense","params":{"out_features":10},"label":null,"ui_position":null,"tune":{}}],"edges":[{"src":{"node":"x","port":0},"dst":{"node":"stem","port":0}},{"src":{"node":"stem","port":0},"dst":{"node":"stem_bn","port":0}},{"src":{"node":"stem_bn","port":0},"dst":{"node":"stem_act","port":0}},{"src":{"node":"stem_act","port":0},"dst":{"node":"b1_conv1","port":0}},{"src":{"node":"b1_conv1","port":0},"dst":{"node":"b1_bn1","port":0}},{"src":{"node":"b1_bn1","port":0},"dst":{"node":"b1_act","port":0}},{"src":{"node":"b1_act","port":0},"dst":{"node":"b1_conv2","port":0}},{"src":{"node":"b1_conv2","port":0},"dst":{"node":"b1_bn2","port":0}},{"src":{"node":"b1_out","port":0},"dst":{"node":"pool","port":0}},{"src":{"node":"pool","port":0},"dst":{"node":"b2_conv1","port":0}},{"src":{"node":"b2_conv1","port":0},"dst":{"node":"b2_bn1","port":0}},{"src":{"node":"b2_bn1","port":0},"dst":{"node":"b2_act","port":0}},{"src":{"node":"b2_act","port":0},"dst":{"node":"b2_conv2","port":0}},{"src":{"node":"b2_conv2","port":0},"dst":{"node":"b2_bn2","port":0}},{"src":{"node":"b2_out","port":0},"dst":{"node":"gap","port":0}},{"src":{"node":"gap","port":0},"dst":{"node":"drop","port":0}},{"src":{"node":"drop","port":0},"dst":{"node":"head","port":0}},{"src":{"node":"b1_add","port":0},"dst":{"node":"b1_out","port":0}},{"src":{"node":"b2_add","port":0},"dst":{"node":"b2_out","port":0}},{"src":{"node":"b1_bn2","port":0},"dst":{"node":"b1_add","port":0}},{"src":{"node":"stem_act","port":0},"dst":{"node":"b1_add","port":1}},{"src":{"node":"b2_bn2","port":0},"dst":{"node":"b2_add","port":0}},{"src":{"node":"pool","port":0},"dst":{"node":"b2_add","port":1}}],"meta":{}}},"residual_mlp":{"format":"nfproj","version":1,"graph":{"ir_version":2,"name":"residual_mlp","inputs":["x"],"outputs":["out"],"nodes":[{"id":"x","op":"Input","params":{"shape":[20]},"label":null,"ui_position":null,"tune":{}},{"id":"fc1","op":"Dense","params":{"out_features":64},"label":null,"ui_position":null,"tune":{}},{"id":"act1","op":"GELU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"norm1","op":"LayerNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"drop1","op":"Dropout","params":{"p":0.2},"label":null,"ui_position":null,"tune":{}},{"id":"fc2","op":"Dense","params":{"out_features":64},"label":null,"ui_position":null,"tune":{}},{"id":"act2","op":"GELU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"norm2","op":"LayerNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"drop2","op":"Dropout","params":{"p":0.2},"label":null,"ui_position":null,"tune":{}},{"id":"res2","op":"Add","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"fc3","op":"Dense","params":{"out_features":64},"label":null,"ui_position":null,"tune":{}},{"id":"act3","op":"GELU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"norm3","op":"LayerNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"drop3","op":"Dropout","params":{"p":0.2},"label":null,"ui_position":null,"tune":{}},{"id":"res3","op":"Add","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"fc4","op":"Dense","params":{"out_features":64},"label":null,"ui_position":null,"tune":{}},{"id":"act4","op":"GELU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"norm4","op":"LayerNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"drop4","op":"Dropout","params":{"p":0.2},"label":null,"ui_position":null,"tune":{}},{"id":"res4","op":"Add","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"out","op":"Dense","params":{"out_features":3},"label":null,"ui_position":null,"tune":{}}],"edges":[{"src":{"node":"x","port":0},"dst":{"node":"fc1","port":0}},{"src":{"node":"fc1","port":0},"dst":{"node":"act1","port":0}},{"src":{"node":"act1","port":0},"dst":{"node":"norm1","port":0}},{"src":{"node":"norm1","port":0},"dst":{"node":"drop1","port":0}},{"src":{"node":"drop1","port":0},"dst":{"node":"fc2","port":0}},{"src":{"node":"fc2","port":0},"dst":{"node":"act2","port":0}},{"src":{"node":"act2","port":0},"dst":{"node":"norm2","port":0}},{"src":{"node":"norm2","port":0},"dst":{"node":"drop2","port":0}},{"src":{"node":"drop2","port":0},"dst":{"node":"res2","port":0}},{"src":{"node":"drop1","port":0},"dst":{"node":"res2","port":1}},{"src":{"node":"res2","port":0},"dst":{"node":"fc3","port":0}},{"src":{"node":"fc3","port":0},"dst":{"node":"act3","port":0}},{"src":{"node":"act3","port":0},"dst":{"node":"norm3","port":0}},{"src":{"node":"norm3","port":0},"dst":{"node":"drop3","port":0}},{"src":{"node":"drop3","port":0},"dst":{"node":"res3","port":0}},{"src":{"node":"res2","port":0},"dst":{"node":"res3","port":1}},{"src":{"node":"res3","port":0},"dst":{"node":"fc4","port":0}},{"src":{"node":"fc4","port":0},"dst":{"node":"act4","port":0}},{"src":{"node":"act4","port":0},"dst":{"node":"norm4","port":0}},{"src":{"node":"norm4","port":0},"dst":{"node":"drop4","port":0}},{"src":{"node":"drop4","port":0},"dst":{"node":"res4","port":0}},{"src":{"node":"res3","port":0},"dst":{"node":"res4","port":1}},{"src":{"node":"res4","port":0},"dst":{"node":"out","port":0}}],"meta":{}}},"resnet_small":{"format":"nfproj","version":1,"graph":{"ir_version":2,"name":"resnet_small","inputs":["x"],"outputs":["head"],"nodes":[{"id":"x","op":"Input","params":{"shape":[3,32,32]},"label":null,"ui_position":null,"tune":{}},{"id":"stem","op":"Conv2D","params":{"out_channels":16,"kernel_size":3,"padding":1},"label":null,"ui_position":null,"tune":{}},{"id":"stem_bn","op":"BatchNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"stem_act","op":"ReLU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b1_conv1","op":"Conv2D","params":{"out_channels":16,"kernel_size":3,"padding":1},"label":null,"ui_position":null,"tune":{}},{"id":"b1_bn1","op":"BatchNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b1_act","op":"ReLU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b1_conv2","op":"Conv2D","params":{"out_channels":16,"kernel_size":3,"padding":1},"label":null,"ui_position":null,"tune":{}},{"id":"b1_bn2","op":"BatchNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b1_add","op":"Add","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b1_out","op":"ReLU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"pool","op":"MaxPool2D","params":{"kernel_size":2},"label":null,"ui_position":null,"tune":{}},{"id":"b2_conv1","op":"Conv2D","params":{"out_channels":32,"kernel_size":3,"padding":1,"stride":2},"label":null,"ui_position":null,"tune":{}},{"id":"b2_bn1","op":"BatchNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b2_act","op":"ReLU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b2_conv2","op":"Conv2D","params":{"out_channels":32,"kernel_size":3,"padding":1},"label":null,"ui_position":null,"tune":{}},{"id":"b2_bn2","op":"BatchNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b2_skip","op":"Conv2D","params":{"out_channels":32,"kernel_size":1,"stride":2},"label":null,"ui_position":null,"tune":{}},{"id":"b2_add","op":"Add","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"b2_out","op":"ReLU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"gap","op":"GlobalAvgPool2D","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"drop","op":"Dropout","params":{"p":0.2},"label":null,"ui_position":null,"tune":{}},{"id":"head","op":"Dense","params":{"out_features":10},"label":null,"ui_position":null,"tune":{}}],"edges":[{"src":{"node":"x","port":0},"dst":{"node":"stem","port":0}},{"src":{"node":"stem","port":0},"dst":{"node":"stem_bn","port":0}},{"src":{"node":"stem_bn","port":0},"dst":{"node":"stem_act","port":0}},{"src":{"node":"stem_act","port":0},"dst":{"node":"b1_conv1","port":0}},{"src":{"node":"b1_conv1","port":0},"dst":{"node":"b1_bn1","port":0}},{"src":{"node":"b1_bn1","port":0},"dst":{"node":"b1_act","port":0}},{"src":{"node":"b1_act","port":0},"dst":{"node":"b1_conv2","port":0}},{"src":{"node":"b1_conv2","port":0},"dst":{"node":"b1_bn2","port":0}},{"src":{"node":"b1_out","port":0},"dst":{"node":"pool","port":0}},{"src":{"node":"pool","port":0},"dst":{"node":"b2_conv1","port":0}},{"src":{"node":"pool","port":0},"dst":{"node":"b2_skip","port":0}},{"src":{"node":"b2_conv1","port":0},"dst":{"node":"b2_bn1","port":0}},{"src":{"node":"b2_bn1","port":0},"dst":{"node":"b2_act","port":0}},{"src":{"node":"b2_act","port":0},"dst":{"node":"b2_conv2","port":0}},{"src":{"node":"b2_conv2","port":0},"dst":{"node":"b2_bn2","port":0}},{"src":{"node":"b2_out","port":0},"dst":{"node":"gap","port":0}},{"src":{"node":"gap","port":0},"dst":{"node":"drop","port":0}},{"src":{"node":"drop","port":0},"dst":{"node":"head","port":0}},{"src":{"node":"b1_add","port":0},"dst":{"node":"b1_out","port":0}},{"src":{"node":"b2_add","port":0},"dst":{"node":"b2_out","port":0}},{"src":{"node":"b1_bn2","port":0},"dst":{"node":"b1_add","port":0}},{"src":{"node":"stem_act","port":0},"dst":{"node":"b1_add","port":1}},{"src":{"node":"b2_bn2","port":0},"dst":{"node":"b2_add","port":0}},{"src":{"node":"b2_skip","port":0},"dst":{"node":"b2_add","port":1}}],"meta":{}}},"small_cnn":{"format":"nfproj","version":1,"graph":{"ir_version":2,"name":"small_cnn","inputs":["x"],"outputs":["out"],"nodes":[{"id":"x","op":"Input","params":{"shape":[1,8,8]},"label":null,"ui_position":null,"tune":{}},{"id":"conv1","op":"Conv2D","params":{"out_channels":16,"kernel_size":3,"padding":1},"label":null,"ui_position":null,"tune":{}},{"id":"bn1","op":"BatchNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"act1","op":"ReLU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"pool1","op":"MaxPool2D","params":{"kernel_size":2},"label":null,"ui_position":null,"tune":{}},{"id":"conv2","op":"Conv2D","params":{"out_channels":32,"kernel_size":3,"padding":1},"label":null,"ui_position":null,"tune":{}},{"id":"bn2","op":"BatchNorm","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"act2","op":"ReLU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"gap","op":"GlobalAvgPool2D","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"drop","op":"Dropout","params":{"p":0.2},"label":null,"ui_position":null,"tune":{}},{"id":"out","op":"Dense","params":{"out_features":10},"label":null,"ui_position":null,"tune":{}}],"edges":[{"src":{"node":"x","port":0},"dst":{"node":"conv1","port":0}},{"src":{"node":"conv1","port":0},"dst":{"node":"bn1","port":0}},{"src":{"node":"bn1","port":0},"dst":{"node":"act1","port":0}},{"src":{"node":"act1","port":0},"dst":{"node":"pool1","port":0}},{"src":{"node":"pool1","port":0},"dst":{"node":"conv2","port":0}},{"src":{"node":"conv2","port":0},"dst":{"node":"bn2","port":0}},{"src":{"node":"bn2","port":0},"dst":{"node":"act2","port":0}},{"src":{"node":"act2","port":0},"dst":{"node":"gap","port":0}},{"src":{"node":"gap","port":0},"dst":{"node":"drop","port":0}},{"src":{"node":"drop","port":0},"dst":{"node":"out","port":0}}],"meta":{}}},"tabular_mlp":{"format":"nfproj","version":1,"graph":{"ir_version":2,"name":"tabular_mlp","inputs":["x"],"outputs":["out"],"nodes":[{"id":"x","op":"Input","params":{"shape":[12]},"label":null,"ui_position":null,"tune":{}},{"id":"fc1","op":"Dense","params":{"out_features":32},"label":null,"ui_position":null,"tune":{}},{"id":"act1","op":"GELU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"drop1","op":"Dropout","params":{"p":0.3},"label":null,"ui_position":null,"tune":{"p":{"low":0.0,"high":0.6,"log":false,"integer":false}}},{"id":"fc2","op":"Dense","params":{"out_features":16},"label":null,"ui_position":null,"tune":{}},{"id":"act2","op":"GELU","params":{},"label":null,"ui_position":null,"tune":{}},{"id":"drop2","op":"Dropout","params":{"p":0.3},"label":null,"ui_position":null,"tune":{}},{"id":"out","op":"Dense","params":{"out_features":1},"label":null,"ui_position":null,"tune":{}}],"edges":[{"src":{"node":"x","port":0},"dst":{"node":"fc1","port":0}},{"src":{"node":"fc1","port":0},"dst":{"node":"act1","port":0}},{"src":{"node":"act1","port":0},"dst":{"node":"drop1","port":0}},{"src":{"node":"drop1","port":0},"dst":{"node":"fc2","port":0}},{"src":{"node":"fc2","port":0},"dst":{"node":"act2","port":0}},{"src":{"node":"act2","port":0},"dst":{"node":"drop2","port":0}},{"src":{"node":"drop2","port":0},"dst":{"node":"out","port":0}}],"meta":{}}}}};</script>
+<script>
+/* Sample datasets for trying Guided mode without your own data (generated deterministically in the browser). */
+(function (root) {
+  "use strict";
+  function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const normal = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+
+  /** Customer churn: an ID column (auto-excluded), a signup date (time-based split), numeric + categorical
+   *  features, and optionally a leaky column the leak detector should catch. */
+  function churn({rows = 2000, leaky = false, seed = 7} = {}) {
+    const r = rng(seed), plans = ["basic", "plus", "pro"], regions = ["north", "south", "east", "west"];
+    const head = ["customer_id", "signup_date", "tenure_months", "monthly_spend", "support_calls", "plan", "region", "autopay"];
+    if (leaky) head.push("refund_issued");
+    head.push("churned");
+    const lines = [head.join(",")];
+    const start = Date.UTC(2022, 0, 1);
+    for (let i = 0; i < rows; i++) {
+      const tenure = Math.max(1, Math.round(36 * r() ** 1.3)), plan = plans[Math.floor(r() * 3)], region = regions[Math.floor(r() * 4)];
+      const spend = Math.max(5, 20 + 25 * plans.indexOf(plan) + 8 * normal(r)), calls = Math.floor(-Math.log(1 - r()) * (plan === "basic" ? 2.2 : 1.2));
+      const autopay = r() < 0.55;
+      const z = -1.1 - 0.07 * tenure + 0.55 * calls + 0.012 * (spend - 45) + (autopay ? -0.8 : 0.3) + (plan === "basic" ? 0.5 : 0) + 0.7 * normal(r);
+      const churned = r() < 1 / (1 + Math.exp(-z)) ? "yes" : "no";
+      const date = new Date(start + Math.floor((i / rows) * 700 + r() * 30) * 864e5).toISOString().slice(0, 10);
+      const row = [`C${String(100000 + i)}`, date, tenure, spend.toFixed(2), r() < 0.03 ? "" : calls, plan, region, autopay];
+      if (leaky) row.push(churned === "yes" ? (r() < 0.98 ? "true" : "false") : (r() < 0.01 ? "true" : "false"));
+      row.push(churned);
+      lines.push(row.join(","));
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  /** House prices (regression). */
+  function houses({rows = 1500, seed = 3} = {}) {
+    const r = rng(seed), hoods = ["riverside", "old_town", "hills", "suburb"], prem = [40, 25, 60, 0];
+    const lines = ["sqft,bedrooms,age_years,neighborhood,has_garage,distance_km,price_k"];
+    for (let i = 0; i < rows; i++) {
+      const sqft = Math.round(600 + 2400 * r()), bed = Math.max(1, Math.round(sqft / 700 + normal(r) * 0.6)), age = Math.round(60 * r());
+      const h = Math.floor(r() * 4), garage = r() < 0.6, dist = +(1 + 25 * r()).toFixed(1);
+      const price = 50 + 0.16 * sqft + 12 * bed - 0.9 * age + prem[h] + (garage ? 18 : 0) - 2.2 * dist + 0.00002 * sqft * sqft * (h === 2 ? 1 : 0.3) + 18 * normal(r);
+      lines.push([sqft, bed, age, hoods[h], garage, dist, price.toFixed(1)].join(","));
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  root.NFSamples = {
+    list: [
+      {id: "churn", name: "Customer churn (2,000 rows, binary)", target: "churned", make: () => churn()},
+      {id: "churn_leaky", name: "Churn with a leaky column (see the leak detector)", target: "churned", make: () => churn({leaky: true})},
+      {id: "houses", name: "House prices (1,500 rows, regression)", target: "price_k", make: () => houses()},
+    ],
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = root.NFSamples;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+</script>
+<script>
+/* NeuroForge in-browser engine.
+ *
+ * A JavaScript port of the Python compiler (validate -> shape inference -> canonicalize -> fusion -> cost ->
+ * codegen) plus diagnostics/fixes and the offline copilot. It lets the Studio run with no server, e.g. on
+ * GitHub Pages. The Python package stays the source of truth: tests/test_web_engine.py checks this port
+ * against it (shapes, diagnostic codes, parameter/FLOP counts and generated code) on every example and on
+ * randomly generated graphs.
+ *
+ * Works in browsers and in Node (module.exports).
+ */
+(function (root) {
+  "use strict";
+
+  const DATA = {ops: [], opsByName: {}, examples: {}};
+
+  // ------------------------------------------------------------------ small utils
+  const fmtShape = s => "[" + s.join(", ") + "]";
+  const eqShape = (a, b) => a.length === b.length && a.every((d, i) => d === b[i]);
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const prod = dims => dims.reduce((a, d) => {
+    if (typeof d !== "number") throw new ShapeError("NF0201", `cannot take product over symbolic dim '${d}'`);
+    return a * d;
+  }, 1);
+  const numel = s => prod(s.slice(1));
+  const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+  const PY_KEYWORDS = new Set("False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(" "));
+  const RESERVED = new Set(["self", "torch", "nn", "F", "Model", "Tensor"]);
+  // attributes of nn.Module / nn.ModuleDict a node id must not shadow (ids become self.<id>)
+  const MODULE_ATTRS = new Set(("T_destination add_module apply bfloat16 buffers call_super_init children compile cpu cuda double dump_patches eval extra_repr float forward get_buffer get_extra_state get_parameter get_submodule half ipu load_state_dict modules mtia named_buffers named_children named_modules named_parameters parameters register_backward_hook register_buffer register_forward_hook register_forward_pre_hook register_full_backward_hook register_full_backward_pre_hook register_load_state_dict_post_hook register_load_state_dict_pre_hook register_module register_parameter register_state_dict_post_hook register_state_dict_pre_hook requires_grad_ set_extra_state set_submodule share_memory smart_apply state_dict to to_empty train training type xpu zero_grad clear items keys pop update values").split(" "));
+
+  function isValidNodeId(name) {
+    return typeof name === "string" && IDENT.test(name) && !PY_KEYWORDS.has(name) && !RESERVED.has(name) && !(DATA.moduleAttrs || MODULE_ATTRS).has(name) && !name.startsWith("_");
+  }
+
+  /** Python float repr (0.2 -> "0.2", 0 -> "0.0", 1e-5 -> "1e-05"). */
+  function pyFloat(x) {
+    if (x !== 0 && (Math.abs(x) < 1e-4 || Math.abs(x) >= 1e16)) {
+      return x.toExponential().replace(/e([+-])(\d)$/, "e$10$2");
+    }
+    if (Number.isInteger(x)) return x.toFixed(1);
+    return String(x);
+  }
+  const pyBool = b => (b ? "True" : "False");
+  const pyRepr = v => typeof v === "string" ? `'${v}'` : typeof v === "boolean" ? pyBool(v) : Array.isArray(v) ? "[" + v.map(pyRepr).join(", ") + "]" : String(v);
+
+  class ShapeError extends Error {
+    constructor(code, message, help) { super(message); this.code = code; this.help = help || null; }
+  }
+
+  // ------------------------------------------------------------------ params (from the pydantic JSON schema)
+  function schemaTypeOk(v, prop) {
+    const variants = prop.anyOf || [prop];
+    return variants.some(t => {
+      if (t.type === "null") return v === null;
+      if (t.type === "integer") return Number.isInteger(v) && typeof v !== "boolean";
+      if (t.type === "number") return typeof v === "number" && Number.isFinite(v);
+      if (t.type === "boolean") return typeof v === "boolean";
+      if (t.type === "array") return Array.isArray(v) && v.every(x => Number.isInteger(x));
+      if (t.type === "string") return typeof v === "string";
+      return true;
+    }) ? variants.find(t => t.type !== "null") || prop : null;
+  }
+
+  function parseParams(spec, raw) {
+    const schema = spec.schema || {};
+    const props = schema.properties || {};
+    const errors = [];
+    const out = {};
+    raw = raw || {};
+    for (const k of Object.keys(raw)) if (!(k in props)) errors.push(`${k}: Extra inputs are not permitted`);
+    for (const [k, prop] of Object.entries(props)) {
+      if (!(k in raw)) {
+        if ("default" in prop) out[k] = prop.default;
+        else errors.push(`${k}: Field required`);
+        continue;
+      }
+      const v = raw[k];
+      const t = schemaTypeOk(v, prop);
+      if (!t) { errors.push(`${k}: Input should be a valid ${(prop.anyOf ? prop.anyOf.map(x => x.type).join(" or ") : prop.type)}`); continue; }
+      if (v !== null && typeof v === "number") {
+        if (t.exclusiveMinimum !== undefined && !(v > t.exclusiveMinimum)) errors.push(`${k}: Input should be greater than ${t.exclusiveMinimum}`);
+        if (t.minimum !== undefined && !(v >= t.minimum)) errors.push(`${k}: Input should be greater than or equal to ${t.minimum}`);
+        if (t.exclusiveMaximum !== undefined && !(v < t.exclusiveMaximum)) errors.push(`${k}: Input should be less than ${t.exclusiveMaximum}`);
+        if (t.maximum !== undefined && !(v <= t.maximum)) errors.push(`${k}: Input should be less than or equal to ${t.maximum}`);
+      }
+      out[k] = v;
+    }
+    return {params: out, errors};
+  }
+
+  // ------------------------------------------------------------------ op shape rules / cost / code templates
+  function single(op, ins) {
+    if (ins.length !== 1) throw new ShapeError("NF0102", `${op} takes exactly 1 input, got ${ins.length}`);
+    return ins[0];
+  }
+  function requireRank(op, s, ranks) {
+    if (!ranks.includes(s.length)) throw new ShapeError("NF0201", `${op} expects a rank-${ranks.join(" or ")} input but got rank ${s.length}: ${fmtShape(s)}`);
+  }
+  function convOut(size, p, op) {
+    if (typeof size !== "number") throw new ShapeError("NF0201", `${op} needs concrete spatial dims`);
+    const out = Math.floor((size + 2 * p.padding - p.kernel_size) / p.stride) + 1;
+    if (size + 2 * p.padding < p.kernel_size || out <= 0) {
+      throw new ShapeError("NF0202", `${op} kernel ${p.kernel_size} (padding ${p.padding}) does not fit a spatial size of ${size}`, "reduce kernel_size, add padding, or remove an earlier pooling/stride");
+    }
+    return out;
+  }
+  function elementwise(name) {
+    return ins => {
+      if (ins.length < 2) throw new ShapeError("NF0102", `${name} needs at least 2 inputs, got ${ins.length}`);
+      ins.slice(1).forEach((s, j) => {
+        if (!eqShape(s, ins[0])) throw new ShapeError("NF0203", `shape mismatch at ${name}: input 0 is ${fmtShape(ins[0])} but input ${j + 1} is ${fmtShape(s)}`, "make the shapes equal, e.g. with a projection layer on the skip path");
+      });
+      return ins[0].slice();
+    };
+  }
+  const same = name => ins => single(name, ins).slice();
+
+  const ACT_CLASSES = {ReLU: "ReLU", GELU: "GELU", SiLU: "SiLU", Mish: "Mish", Tanh: "Tanh", Sigmoid: "Sigmoid"};
+
+  const RULES = {
+    Input: {
+      infer: (ins, p) => {
+        if (!p.shape.length || p.shape.some(d => d <= 0)) throw new ShapeError("NF0105", `Input shape must be positive integers, got ${pyRepr(p.shape)}`);
+        return ["B", ...p.shape];
+      },
+      code: () => ({init: null, call: "{a0}"}),
+    },
+    Dense: {
+      infer: (ins, p) => {
+        const s = single("Dense", ins); requireRank("Dense", s, [2, 3]);
+        if (typeof s[s.length - 1] !== "number") throw new ShapeError("NF0201", "Dense needs a concrete last dimension");
+        return [...s.slice(0, -1), p.out_features];
+      },
+      params: (ins, p) => ins[0][ins[0].length - 1] * p.out_features + (p.bias ? p.out_features : 0),
+      flops: (ins, out, p) => 2 * ins[0][ins[0].length - 1] * p.out_features * (out.length > 2 ? prod(out.slice(1, -1)) : 1),
+      code: (ins, p) => ({init: `nn.Linear(${ins[0][ins[0].length - 1]}, ${p.out_features}, bias=${pyBool(p.bias)})`, call: "{mod}({a0})"}),
+    },
+    MaxPool2D: {
+      infer: (ins, p) => {
+        const s = single("MaxPool2D", ins); requireRank("MaxPool2D", s, [4]);
+        const st = p.stride || p.kernel_size;
+        return [s[0], s[1], ...s.slice(2).map(d => {
+          if (typeof d !== "number" || d < p.kernel_size) throw new ShapeError("NF0202", `MaxPool2D kernel ${p.kernel_size} does not fit spatial size ${d}`);
+          return Math.floor((d - p.kernel_size) / st) + 1;
+        })];
+      },
+      code: (ins, p) => ({init: `nn.MaxPool2d(${p.kernel_size}, ${p.stride || p.kernel_size})`, call: "{mod}({a0})"}),
+    },
+    GlobalAvgPool2D: {
+      infer: ins => { const s = single("GlobalAvgPool2D", ins); requireRank("GlobalAvgPool2D", s, [4]); return [s[0], s[1]]; },
+      code: () => ({init: "nn.Sequential(nn.AdaptiveAvgPool2d(1), nn.Flatten())", call: "{mod}({a0})"}),
+    },
+    BatchNorm: {
+      infer: ins => { const s = single("BatchNorm", ins); requireRank("BatchNorm", s, [2, 3, 4]); return s.slice(); },
+      params: ins => 2 * ins[0][1],
+      flops: (ins, out) => 4 * numel(out),
+      code: ins => ({init: `nn.${ins[0].length === 4 ? "BatchNorm2d" : "BatchNorm1d"}(${ins[0][1]})`, call: "{mod}({a0})"}),
+    },
+    LayerNorm: {
+      infer: ins => { const s = single("LayerNorm", ins); requireRank("LayerNorm", s, [2, 3]); return s.slice(); },
+      params: ins => 2 * ins[0][ins[0].length - 1],
+      flops: (ins, out) => 5 * numel(out),
+      code: ins => ({init: `nn.LayerNorm(${ins[0][ins[0].length - 1]})`, call: "{mod}({a0})"}),
+    },
+    Dropout: {infer: same("Dropout"), code: (ins, p) => ({init: `nn.Dropout(${pyFloat(p.p)})`, call: "{mod}({a0})"})},
+    Flatten: {
+      infer: ins => { const s = single("Flatten", ins); if (s.length < 2) throw new ShapeError("NF0201", "Flatten needs rank >= 2"); return [s[0], prod(s.slice(1))]; },
+      code: () => ({init: "nn.Flatten()", call: "{mod}({a0})"}),
+    },
+    Identity: {infer: same("Identity"), code: () => ({init: "nn.Identity()", call: "{mod}({a0})"})},
+    SelfAttention: {
+      infer: (ins, p) => {
+        const s = single("SelfAttention", ins); requireRank("SelfAttention", s, [3]);
+        const d = s[s.length - 1];
+        if (typeof d !== "number" || d % p.heads !== 0) throw new ShapeError("NF0205", `SelfAttention embedding dim ${d} is not divisible by heads=${p.heads}`, `choose heads that divide ${d}`);
+        return s.slice();
+      },
+      params: ins => { const d = ins[0][2]; return 4 * d * d + 4 * d; },
+      flops: (ins, out) => { const t = prod(out.slice(1, -1)), d = out[out.length - 1]; return 8 * t * d * d + 4 * t * t * d; },
+      code: (ins, p) => ({init: `SelfAttention(${ins[0][ins[0].length - 1]}, ${p.heads})`, call: "{mod}({a0})"}),
+    },
+    Add: {infer: elementwise("Add"), flops: (ins, out) => numel(out) * (ins.length - 1), code: () => ({init: null, call: "{plus}"})},
+    Multiply: {infer: elementwise("Multiply"), flops: (ins, out) => numel(out) * (ins.length - 1), code: () => ({init: null, call: "{times}"})},
+    Concat: {
+      infer: (ins, p) => {
+        if (ins.length < 2) throw new ShapeError("NF0102", `Concat needs at least 2 inputs, got ${ins.length}`);
+        const first = ins[0];
+        if (p.axis >= first.length) throw new ShapeError("NF0204", `Concat axis ${p.axis} out of range for ${fmtShape(first)}`);
+        let total = 0;
+        ins.forEach((s, i) => {
+          if (s.length !== first.length || s.some((d, k) => k !== p.axis && d !== first[k])) {
+            throw new ShapeError("NF0204", `Concat inputs differ outside axis ${p.axis}: input 0 is ${fmtShape(first)}, input ${i} is ${fmtShape(s)}`);
+          }
+          total += s[p.axis];
+        });
+        const out = first.slice(); out[p.axis] = total; return out;
+      },
+      code: (ins, p) => ({init: null, call: `torch.cat({list}, dim=${p.axis})`}),
+    },
+    LeakyReLU: {infer: same("LeakyReLU"), code: (ins, p) => ({init: `nn.LeakyReLU(${pyFloat(p.negative_slope)})`, call: "{mod}({a0})"})},
+  };
+  for (const op of ["Conv1D", "Conv2D"]) {
+    const rank = op === "Conv1D" ? 3 : 4, cls = op === "Conv1D" ? "Conv1d" : "Conv2d";
+    RULES[op] = {
+      infer: (ins, p) => { const s = single(op, ins); requireRank(op, s, [rank]); return [s[0], p.out_channels, ...s.slice(2).map(d => convOut(d, p, op))]; },
+      params: (ins, p) => ins[0][1] * p.out_channels * p.kernel_size ** (rank - 2) + (p.bias ? p.out_channels : 0),
+      flops: (ins, out, p) => 2 * ins[0][1] * p.kernel_size ** (out.length - 2) * prod(out.slice(1)),
+      code: (ins, p) => ({init: `nn.${cls}(${ins[0][1]}, ${p.out_channels}, kernel_size=${p.kernel_size}, stride=${p.stride}, padding=${p.padding}, bias=${pyBool(p.bias)})`, call: "{mod}({a0})"}),
+    };
+  }
+  for (const [op, cls] of Object.entries(ACT_CLASSES)) {
+    RULES[op] = {infer: same(op), flops: (ins, out) => numel(out), code: () => ({init: `nn.${cls}()`, call: "{mod}({a0})"})};
+  }
+
+  // ------------------------------------------------------------------ diagnostics
+  const diag = (code, severity, message, extra = {}) => ({code, severity, message, nodes: [], edges: [], notes: [], help: null, fix: null, ...extra});
+  const error = (c, m, e) => diag(c, "error", m, e);
+  const warning = (c, m, e) => diag(c, "warning", m, e);
+  const info = (c, m, e) => diag(c, "info", m, e);
+
+  function describePatch(op) {
+    const ref = p => (p.port === 0 ? p.node : `${p.node}:${p.port}`);
+    if (op.kind === "add_node") return `+ node ${op.node.id} = ${op.node.op}(${Object.entries(op.node.params).map(([k, v]) => `${k}=${pyRepr(v)}`).join(", ")})`;
+    if (op.kind === "remove_node") return `- node ${op.node_id}`;
+    if (op.kind === "add_edge") return `+ edge ${ref(op.edge.src)} -> ${ref(op.edge.dst)}`;
+    if (op.kind === "remove_edge") return `- edge ${ref(op.edge.src)} -> ${ref(op.edge.dst)}`;
+    if (op.kind === "set_param") return `~ ${op.node_id}.${op.key} = ${pyRepr(op.value)}`;
+    if (op.kind === "set_outputs") return `~ outputs = ${pyRepr(op.outputs)}`;
+    return op.kind;
+  }
+
+  function render(d) {
+    const out = [`${d.severity}[${d.code}]: ${d.message}`];
+    d.notes.forEach((n, i) => out.push(`  ${i === d.notes.length - 1 && !d.help ? "└─" : "├─"} ${n}`));
+    if (d.help) out.push(`  = help: ${d.help}`);
+    if (d.fix) out.push(`  = fix available: ${d.fix.description}`);
+    return out.join("\n");
+  }
+
+  // ------------------------------------------------------------------ graph helpers
+  const edge = (src, dst, port = 0) => ({src: {node: src, port: 0}, dst: {node: dst, port}});
+  const nodeMap = g => Object.fromEntries(g.nodes.map(n => [n.id, n]));
+  const incoming = (g, id) => g.edges.filter(e => e.dst.node === id).sort((a, b) => a.dst.port - b.dst.port);
+  const outgoing = (g, id) => g.edges.filter(e => e.src.node === id);
+  function uniqueId(g, base) {
+    const taken = new Set(g.nodes.map(n => n.id));
+    if (!taken.has(base) && isValidNodeId(base)) return base;
+    let i = 1; while (taken.has(`${base}_${i}`)) i++;
+    return `${base}_${i}`;
+  }
+  function normalizeGraph(raw) {
+    let g = raw && raw.graph && !raw.nodes ? raw.graph : raw;
+    g = clone(g || {});
+    const v = g.ir_version === undefined ? 1 : g.ir_version;
+    if (v > 2) throw new Error(`IR version ${v} is newer than this NeuroForge (2); please upgrade`);
+    if (v === 1) {
+      (g.nodes || []).forEach(n => { if (n.type && !n.op) { n.op = n.type; delete n.type; } });
+      g.edges = (g.edges || []).map(e => Array.isArray(e) ? edge(e[0], e[1], e[2] || 0) : e);
+    }
+    return {
+      ir_version: 2, name: g.name || "model", inputs: g.inputs || [], outputs: g.outputs || [],
+      nodes: (g.nodes || []).map(n => ({id: n.id, op: n.op, params: n.params || {}, label: n.label ?? null, ui_position: n.ui_position ?? null, tune: n.tune || {}})),
+      edges: (g.edges || []).map(e => ({src: {node: e.src.node, port: e.src.port || 0}, dst: {node: e.dst.node, port: e.dst.port || 0}})),
+      meta: g.meta || {},
+    };
+  }
+
+  function applyFix(graph, fix) {
+    const g = clone(graph);
+    const sameEdge = (a, b) => a.src.node === b.src.node && a.src.port === b.src.port && a.dst.node === b.dst.node && a.dst.port === b.dst.port;
+    for (const op of fix.ops) {
+      if (op.kind === "add_node") g.nodes.push({label: null, ui_position: null, tune: {}, ...clone(op.node)});
+      else if (op.kind === "remove_node") { g.nodes = g.nodes.filter(n => n.id !== op.node_id); g.edges = g.edges.filter(e => e.src.node !== op.node_id && e.dst.node !== op.node_id); }
+      else if (op.kind === "add_edge") g.edges.push(clone(op.edge));
+      else if (op.kind === "remove_edge") g.edges = g.edges.filter(e => !sameEdge(e, op.edge));
+      else if (op.kind === "set_param") g.nodes.forEach(n => { if (n.id === op.node_id) n.params[op.key] = op.value; });
+      else if (op.kind === "set_outputs") g.outputs = op.outputs.slice();
+    }
+    return g;
+  }
+
+  function reroute(src, dst, port, node) {
+    return [
+      {kind: "remove_edge", edge: edge(src, dst, port)},
+      {kind: "add_node", node},
+      {kind: "add_edge", edge: edge(src, node.id)},
+      {kind: "add_edge", edge: edge(node.id, dst, port)},
+    ];
+  }
+
+  function suggestMergeProjection(g, nid, inShapes) {
+    const target = inShapes[0];
+    const ops = [], taken = new Set();
+    for (let port = 1; port < inShapes.length; port++) {
+      const shp = inShapes[port];
+      if (eqShape(shp, target)) continue;
+      if (shp.length !== target.length) return null;
+      const src = incoming(g, nid)[port].src.node;
+      let id = uniqueId(g, `${src}_proj`);
+      while (taken.has(id)) id += "_x";
+      taken.add(id);
+      let proj;
+      if (target.length === 4) {
+        const [hIn, hOut, wIn, wOut] = [shp[2], target[2], shp[3], target[3]];
+        const stride = Math.floor(hIn / hOut);
+        if (stride < 1 || Math.floor(hIn / stride) !== hOut || Math.floor(wIn / stride) !== wOut) return null;
+        proj = {id, op: "Conv2D", params: {out_channels: target[1], kernel_size: 1, stride}, label: null, ui_position: null, tune: {}};
+      } else if (target.length === 2 || target.length === 3) {
+        if (!eqShape(shp.slice(1, -1), target.slice(1, -1))) return null;
+        proj = {id, op: "Dense", params: {out_features: target[target.length - 1]}, label: null, ui_position: null, tune: {}};
+      } else return null;
+      ops.push(...reroute(src, nid, port, proj));
+    }
+    if (!ops.length) return null;
+    const first = ops.find(o => o.kind === "add_node").node;
+    const what = first.op === "Conv2D" ? `1x1 Conv2D(${first.params.out_channels}, stride=${first.params.stride})` : `Dense(${first.params.out_features})`;
+    return {description: `insert a projection (${what}) on the mismatched path`, ops};
+  }
+
+  function suggestFlatten(g, nid) {
+    const inc = incoming(g, nid);
+    if (inc.length !== 1) return null;
+    const src = inc[0].src.node;
+    return {description: "insert an explicit Flatten before this layer", ops: reroute(src, nid, 0, {id: uniqueId(g, `${src}_flatten`), op: "Flatten", params: {}, label: null, ui_position: null, tune: {}})};
+  }
+
+  // ------------------------------------------------------------------ passes
+  function findCycle(g) {
+    const ids = new Set(g.nodes.map(n => n.id));
+    const adj = {}; ids.forEach(i => adj[i] = []);
+    g.edges.forEach(e => { if (ids.has(e.src.node) && ids.has(e.dst.node)) adj[e.src.node].push(e.dst.node); });
+    const color = {}, stack = [];
+    ids.forEach(i => color[i] = 0);
+    const dfs = u => {
+      color[u] = 1; stack.push(u);
+      for (const v of adj[u]) {
+        if (color[v] === 1) return [...stack.slice(stack.indexOf(v)), v];
+        if (color[v] === 0) { const f = dfs(v); if (f) return f; }
+      }
+      stack.pop(); color[u] = 2; return null;
+    };
+    for (const n of [...ids].sort()) if (color[n] === 0) { const c = dfs(n); if (c) return c; }
+    return null;
+  }
+
+  function topoOrder(g) {
+    const ids = g.nodes.map(n => n.id), indeg = {}, adj = {};
+    ids.forEach(i => { indeg[i] = 0; adj[i] = []; });
+    g.edges.forEach(e => { adj[e.src.node].push(e.dst.node); indeg[e.dst.node]++; });
+    const ready = ids.filter(i => indeg[i] === 0), order = [];
+    while (ready.length) {
+      const u = ready.shift(); order.push(u);
+      adj[u].forEach(v => { if (--indeg[v] === 0) ready.push(v); });
+    }
+    return order;
+  }
+
+  function validate(g) {
+    const diags = [], ids = new Set();
+    g.nodes.forEach(n => {
+      if (!isValidNodeId(n.id)) diags.push(error("NF0105", `invalid node id '${n.id}': must be a non-reserved Python identifier`, {nodes: [String(n.id)]}));
+      if (ids.has(n.id)) diags.push(error("NF0106", `duplicate node id '${n.id}'`, {nodes: [n.id]}));
+      ids.add(n.id);
+    });
+    const specs = {};
+    g.nodes.forEach(n => {
+      const spec = DATA.opsByName[n.op];
+      if (!spec) { diags.push(error("NF0104", `unknown op '${n.op}' at node '${n.id}'`, {nodes: [n.id], help: "available ops: " + Object.keys(DATA.opsByName).sort().join(", ")})); return; }
+      specs[n.id] = spec;
+      const {errors} = parseParams(spec, n.params);
+      if (errors.length) diags.push(error("NF0105", `invalid parameters for ${n.op} node '${n.id}'`, {nodes: [n.id], notes: errors}));
+    });
+    let edgeOk = true;
+    g.edges.forEach(e => {
+      [[e.src, "source"], [e.dst, "destination"]].forEach(([ref, role]) => {
+        if (!ids.has(ref.node)) { edgeOk = false; diags.push(error("NF0107", `edge ${e.src.node} -> ${e.dst.node} has unknown ${role} '${ref.node}'`, {edges: [{src: e.src.node, dst: e.dst.node, dst_port: e.dst.port}]})); }
+      });
+      if (e.src.port !== 0 && ids.has(e.src.node)) diags.push(error("NF0110", `node '${e.src.node}' has a single output; port ${e.src.port} does not exist`, {nodes: [e.src.node]}));
+    });
+    const nm = nodeMap(g);
+    if (!g.inputs.length) diags.push(error("NF0108", "graph declares no inputs"));
+    if (!g.outputs.length) diags.push(error("NF0108", "graph declares no outputs"));
+    g.inputs.forEach(i => {
+      if (!nm[i]) diags.push(error("NF0108", `declared input '${i}' does not exist`, {nodes: [i]}));
+      else if (nm[i].op !== "Input") diags.push(error("NF0108", `declared input '${i}' is not an Input op`, {nodes: [i]}));
+    });
+    g.nodes.forEach(n => { if (n.op === "Input" && !g.inputs.includes(n.id)) diags.push(error("NF0108", `Input node '${n.id}' is not listed in graph.inputs`, {nodes: [n.id]})); });
+    g.outputs.forEach(o => { if (!nm[o]) diags.push(error("NF0108", `declared output '${o}' does not exist`, {nodes: [o]})); });
+
+    if (edgeOk) {
+      g.nodes.forEach(n => {
+        const spec = specs[n.id]; if (!spec) return;
+        const inc = g.edges.filter(e => e.dst.node === n.id), ports = inc.map(e => e.dst.port);
+        [...new Set(ports.filter(p => ports.filter(q => q === p).length > 1))].sort((a, b) => a - b).forEach(p => {
+          diags.push(error("NF0109", `port ${p} of node '${n.id}' has more than one incoming edge`, {nodes: [n.id], edges: inc.filter(e => e.dst.port === p).map(e => ({src: e.src.node, dst: n.id, dst_port: p}))}));
+        });
+        const uniq = [...new Set(ports)].sort((a, b) => a - b), count = uniq.length;
+        if (count < spec.min_inputs || (spec.max_inputs !== null && count > spec.max_inputs)) {
+          const want = spec.max_inputs === spec.min_inputs ? `${spec.min_inputs}` : spec.max_inputs === null ? `at least ${spec.min_inputs}` : `${spec.min_inputs}-${spec.max_inputs}`;
+          diags.push(error("NF0102", `${n.op} node '${n.id}' takes ${want} input(s) but has ${count}`, {nodes: [n.id], help: count < spec.min_inputs ? "connect the missing inputs" : null}));
+        } else if (uniq.some((p, i) => p !== i)) {
+          diags.push(error("NF0102", `node '${n.id}' has non-contiguous input ports ${pyRepr(uniq)}`, {nodes: [n.id]}));
+        }
+      });
+      const cycle = findCycle(g);
+      if (cycle) {
+        diags.push(error("NF0101", "graph contains a cycle", {nodes: [...new Set(cycle)].sort(), notes: [cycle.join(" -> ")], help: "neural graphs must be acyclic; remove one of the edges on the cycle"}));
+      } else if (g.outputs.every(o => nm[o])) {
+        const reach = new Set(g.outputs), frontier = [...g.outputs];
+        while (frontier.length) {
+          const u = frontier.pop();
+          g.edges.forEach(e => { if (e.dst.node === u && !reach.has(e.src.node)) { reach.add(e.src.node); frontier.push(e.src.node); } });
+        }
+        g.nodes.forEach(n => { if (!reach.has(n.id)) diags.push(warning("NF0103", `node '${n.id}' does not contribute to any output`, {nodes: [n.id], help: "connect it to an output or delete it"})); });
+      }
+    }
+    return diags;
+  }
+
+  function inferShapes(g) {
+    const shapes = {}, diags = [], nm = nodeMap(g);
+    for (const nid of topoOrder(g)) {
+      const node = nm[nid], inc = incoming(g, nid);
+      if (inc.some(e => !(e.src.node in shapes))) continue;
+      const inShapes = inc.map(e => shapes[e.src.node]);
+      const {params} = parseParams(DATA.opsByName[node.op], node.params);
+      try {
+        shapes[nid] = RULES[node.op].infer(inShapes, params);
+      } catch (exc) {
+        if (!(exc instanceof ShapeError)) throw exc;
+        diags.push(shapeDiag(g, nid, node.op, inShapes, exc));
+      }
+    }
+    return {shapes, diags};
+  }
+
+  function shapeDiag(g, nid, op, inShapes, exc) {
+    const inc = incoming(g, nid);
+    const notes = inc.map((e, i) => `input ${i} from "${e.src.node}": ${fmtShape(inShapes[i])}`);
+    let code = exc.code, fix = null, message = exc.message, help = exc.help;
+    if (code === "NF0203") fix = suggestMergeProjection(g, nid, inShapes);
+    else if (code === "NF0201" && op === "Dense" && inShapes.length && inShapes[0].length > 3) {
+      code = "NF0210"; fix = suggestFlatten(g, nid);
+      message = `Dense at '${nid}' received a rank-${inShapes[0].length} tensor ${fmtShape(inShapes[0])}; it needs a flat vector`;
+      help = "flatten the feature map before the Dense layer";
+    }
+    return error(code, code === "NF0210" || message.includes(`"${nid}"`) ? message : `${message} (node "${nid}")`, {
+      nodes: [nid], edges: inc.map(e => ({src: e.src.node, dst: nid, dst_port: e.dst.port})), notes,
+      help: help || (fix ? fix.description : null), fix,
+    });
+  }
+
+  function isNoop(g, nid) {
+    const n = nodeMap(g)[nid];
+    if (n.op === "Identity") return "Identity";
+    if (n.op === "Dropout" && Number(n.params.p ?? 0.2) === 0) return "Dropout(p=0)";
+    if (n.op === "Flatten") { const inc = incoming(g, nid); if (inc.length && nodeMap(g)[inc[0].src.node].op === "Flatten") return "Flatten after Flatten"; }
+    return null;
+  }
+
+  function canonicalize(graph) {
+    const g = clone(graph), diags = [];
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const n of g.nodes.slice()) {
+        const why = isNoop(g, n.id); if (!why) continue;
+        const inc = incoming(g, n.id); if (inc.length !== 1) continue;
+        const src = inc[0].src;
+        g.edges = g.edges.filter(e => e.dst.node !== n.id).map(e => (e.src.node === n.id ? {src: clone(src), dst: e.dst} : e));
+        g.outputs = g.outputs.map(o => (o === n.id ? src.node : o));
+        g.nodes = g.nodes.filter(m => m.id !== n.id);
+        diags.push(info("NF0304", `removed no-op node '${n.id}' (${why})`, {nodes: [n.id]}));
+        changed = true; break;
+      }
+    }
+    return {graph: g, diags};
+  }
+
+  const FUSE_ACTS = new Set(["ReLU", "SiLU", "GELU", "LeakyReLU", "Sigmoid", "Tanh", "Mish"]);
+  function findFusions(g) {
+    const nm = nodeMap(g), chains = [];
+    g.nodes.forEach(n => {
+      if (n.op !== "Conv1D" && n.op !== "Conv2D") return;
+      const chain = [n.id]; let cur = n.id;
+      for (const want of ["BatchNorm", null]) {
+        const outs = outgoing(g, cur);
+        if (outs.length !== 1 || g.outputs.includes(cur)) break;
+        const nxt = nm[outs[0].dst.node];
+        if (want === "BatchNorm" && nxt.op === "BatchNorm") { chain.push(nxt.id); cur = nxt.id; }
+        else if (want === null && FUSE_ACTS.has(nxt.op)) chain.push(nxt.id);
+        else break;
+      }
+      if (chain.length >= 2) chains.push(chain);
+    });
+    return chains;
+  }
+
+  function analyzeCost(g, shapes, nRows) {
+    const cost = {params: 0, flops: 0, activation_bytes: 0, per_node: {}};
+    g.nodes.forEach(node => {
+      if (!(node.id in shapes)) return;
+      const rule = RULES[node.op], {params} = parseParams(DATA.opsByName[node.op], node.params);
+      const ins = incoming(g, node.id).map(e => shapes[e.src.node]), out = shapes[node.id];
+      const nc = {
+        params: ins.length && rule.params ? rule.params(ins, params) : 0,
+        flops: ins.length && rule.flops ? rule.flops(ins, out, params) : 0,
+        activation_bytes: numel(out) * 4,
+      };
+      cost.per_node[node.id] = nc;
+      cost.params += nc.params; cost.flops += nc.flops; cost.activation_bytes += nc.activation_bytes;
+    });
+    const diags = [];
+    if (nRows && cost.params > 10 * nRows) diags.push(warning("NF0301", `this model has ${cost.params.toLocaleString("en-US")} parameters for ${nRows.toLocaleString("en-US")} training rows; it will likely overfit`, {help: "shrink the layers, add Dropout/weight decay, or use a pretrained backbone"}));
+    if (cost.activation_bytes > 64 * 1024 * 1024) diags.push(warning("NF0302", `activations need ${Math.round(cost.activation_bytes / 2 ** 20)} MiB per sample; training will need a very small batch size`));
+    return {cost, diags};
+  }
+
+  const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+
+  function compileGraph(rawGraph, nRows) {
+    const t0 = now(), timings = {};
+    let t = t0;
+    const lap = name => { const n = now(); timings[name] = +(n - t).toFixed(3); t = n; };
+    const graph = normalizeGraph(rawGraph);
+    const out = (g, diags, shapes = {}, cost = {params: 0, flops: 0, activation_bytes: 0, per_node: {}}, fusions = []) => {
+      timings.total = +(now() - t0).toFixed(3);
+      const ok = !diags.some(d => d.severity === "error");
+      return {ok, graph: g, shapes, cost, fusions, diagnostics: diags.map(d => ({...d, rendered: render(d)})), timings_ms: timings};
+    };
+    let diags = validate(graph);
+    lap("validate");
+    if (diags.some(d => d.severity === "error")) return out(graph, diags);
+    const inferred = inferShapes(graph);
+    diags = diags.concat(inferred.diags);
+    let shapes = inferred.shapes;
+    lap("infer");
+    if (diags.some(d => d.severity === "error")) return out(graph, diags, shapes);
+    const canon = canonicalize(graph);
+    diags = diags.concat(canon.diags);
+    if (canon.diags.length) { const again = inferShapes(canon.graph); shapes = again.shapes; diags = diags.concat(again.diags); }
+    lap("canonicalize");
+    const fusions = findFusions(canon.graph);
+    if (fusions.length) diags.push(info("NF0305", `${fusions.length} fusable chain(s) found (ONNX Runtime fuses these at load time)`, {nodes: fusions.flat(), notes: fusions.map(c => c.join(" -> "))}));
+    lap("fusion");
+    const c = analyzeCost(canon.graph, shapes, nRows);
+    diags = diags.concat(c.diags);
+    lap("cost");
+    return out(canon.graph, diags, shapes, c.cost, fusions);
+  }
+
+  // ------------------------------------------------------------------ content hash + codegen (mirrors source_gen.py)
+  function pyJson(v) {  // json.dumps(sort_keys=True) with Python's default separators
+    if (v === null || v === undefined) return "null";
+    if (typeof v === "boolean") return v ? "true" : "false";
+    if (typeof v === "number") return Number.isInteger(v) ? String(v) : pyFloat(v);
+    if (typeof v === "string") return JSON.stringify(v).replace(/[\u007f-￿]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+    if (Array.isArray(v)) return "[" + v.map(pyJson).join(", ") + "]";
+    return "{" + Object.keys(v).sort().map(k => pyJson(k) + ": " + pyJson(v[k])).join(", ") + "}";
+  }
+  function cmpTuple(a, b) {
+    for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; }
+    return 0;
+  }
+  async function sha256Hex(text) {
+    const c = root.crypto && root.crypto.subtle ? root.crypto : (typeof require !== "undefined" ? require("crypto").webcrypto : null);
+    if (c && c.subtle) {
+      const buf = await c.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+    let h = 2166136261; for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;  // non-secure fallback
+    return h.toString(16).padStart(16, "0");
+  }
+  async function contentHash(g) {
+    const payload = {
+      inputs: g.inputs, outputs: g.outputs,
+      nodes: g.nodes.map(n => ({id: n.id, op: n.op, params: n.params})).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+      edges: g.edges.map(e => [e.src.node, e.src.port, e.dst.node, e.dst.port]).sort(cmpTuple),
+    };
+    return (await sha256Hex(pyJson(payload))).slice(0, 16);
+  }
+
+  const ATTENTION_PRELUDE = `
+class SelfAttention(nn.Module):
+    """Multi-head self-attention over a [B, T, D] sequence."""
+
+    def __init__(self, dim: int, heads: int) -> None:
+        super().__init__()
+        self.attn = nn.MultiheadAttention(dim, heads, batch_first=True)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.attn(x, x, x, need_weights=False)[0]
+`;
+
+  function formatCall(tpl, mod, args) {
+    const keys = {mod, args: args.join(", "), plus: args.join(" + "), times: args.join(" * "), list: "[" + args.join(", ") + "]"};
+    args.forEach((a, i) => keys["a" + i] = a);
+    return tpl.replace(/\{(\w+)\}/g, (m, k) => (k in keys ? keys[k] : m));
+  }
+
+  /** Unformatted source, character-identical to Python's generate_source(..., format_code=False). */
+  async function generateSource(g, shapes) {
+    const nm = nodeMap(g), init = [], fwd = [];
+    let attention = false;
+    for (const nid of topoOrder(g)) {
+      const node = nm[nid];
+      if (node.op === "Input") continue;
+      const {params} = parseParams(DATA.opsByName[node.op], node.params);
+      const srcs = incoming(g, nid).map(e => e.src.node);
+      const tpl = RULES[node.op].code(srcs.map(s => shapes[s]), params);
+      if (node.op === "SelfAttention") attention = true;
+      if (tpl.init !== null) init.push(`self.${nid} = ${tpl.init}`);
+      fwd.push(`${nid} = ${formatCall(tpl.call, "self." + nid, srcs)}  # ${fmtShape(shapes[nid])}${node.label ? "  # " + node.label : ""}`);
+    }
+    const inArgs = g.inputs.map(i => `${i}: torch.Tensor`).join(", ");
+    const ret = g.outputs.length === 1 ? "torch.Tensor" : "tuple[torch.Tensor, ...]";
+    const smoke = g.inputs.map(i => `torch.randn(2, ${shapes[i].slice(1).join(", ")})`).join(", ");
+    let lines = [`"""${g.name}: generated by NeuroForge (graph hash ${await contentHash(g)})."""`, "", "import torch", "from torch import nn", ""];
+    if (attention) lines.push(ATTENTION_PRELUDE);
+    lines = lines.concat(["", "class Model(nn.Module):", "    def __init__(self) -> None:", "        super().__init__()"]);
+    lines = lines.concat(init.length ? init.map(l => "        " + l) : ["        pass"]);
+    lines = lines.concat(["", `    def forward(self, ${inArgs}) -> ${ret}:`], fwd.map(l => "        " + l));
+    lines = lines.concat([`        return ${g.outputs.join(", ")}`, "", "", 'if __name__ == "__main__":',
+      "    model = Model().eval()", `    out = model(${smoke})`,
+      '    print("ok", [tuple(o.shape) for o in out] if isinstance(out, tuple) else tuple(out.shape))', ""]);
+    return lines.join("\n");
+  }
+
+  // ------------------------------------------------------------------ recommender + offline copilot (mirror recommender.py / copilot.py)
+  const N = (id, op, params = {}) => ({id, op, params, label: null, ui_position: null, tune: {}});
+
+  function mlpGraph(nFeatures, outFeatures, hidden, {dropout = 0.2, residual = false, activation = "GELU", norm = null, name = "mlp"} = {}) {
+    const nodes = [N("x", "Input", {shape: [nFeatures]})], edges = [];
+    let cur = "x", curW = nFeatures;
+    hidden.forEach((w, i) => {
+      const d = `fc${i + 1}`, a = `act${i + 1}`;
+      nodes.push(N(d, "Dense", {out_features: w}), N(a, activation));
+      edges.push(edge(cur, d), edge(d, a));
+      let last = a;
+      if (norm) { const n = `norm${i + 1}`; nodes.push(N(n, norm)); edges.push(edge(last, n)); last = n; }
+      if (dropout > 0) { const dr = `drop${i + 1}`; nodes.push(N(dr, "Dropout", {p: dropout})); edges.push(edge(last, dr)); last = dr; }
+      if (residual && curW === w && cur !== "x") { const add = `res${i + 1}`; nodes.push(N(add, "Add")); edges.push(edge(last, add, 0), edge(cur, add, 1)); last = add; }
+      cur = last; curW = w;
+    });
+    nodes.push(N("out", "Dense", {out_features: outFeatures}));
+    edges.push(edge(cur, "out"));
+    return {ir_version: 2, name, inputs: ["x"], outputs: ["out"], nodes, edges, meta: {}};
+  }
+
+  function cnnGraph(channels, size, nClasses, width = 16, name = "small_cnn") {
+    const nodes = [N("x", "Input", {shape: [channels, size, size]}), N("conv1", "Conv2D", {out_channels: width, kernel_size: 3, padding: 1}), N("bn1", "BatchNorm"), N("act1", "ReLU"),
+      N("pool1", "MaxPool2D", {kernel_size: 2}), N("conv2", "Conv2D", {out_channels: width * 2, kernel_size: 3, padding: 1}), N("bn2", "BatchNorm"), N("act2", "ReLU"),
+      N("gap", "GlobalAvgPool2D"), N("drop", "Dropout", {p: 0.2}), N("out", "Dense", {out_features: nClasses})];
+    const edges = nodes.slice(1).map((n, i) => edge(nodes[i].id, n.id));
+    return {ir_version: 2, name, inputs: ["x"], outputs: ["out"], nodes, edges, meta: {}};
+  }
+
+  function attentionGraph(dim, classes) {
+    dim = Math.max(4, dim - (dim % 4));
+    const nodes = [N("x", "Input", {shape: [8, dim]}), N("ln", "LayerNorm"), N("attn", "SelfAttention", {heads: 4}), N("res", "Add"), N("pool", "LayerNorm"), N("out", "Dense", {out_features: classes})];
+    const edges = [edge("x", "ln"), edge("ln", "attn"), edge("attn", "res", 0), edge("x", "res", 1), edge("res", "pool"), edge("pool", "out")];
+    return {ir_version: 2, name: "copilot_attention", inputs: ["x"], outputs: ["out"], nodes, edges, meta: {}};
+  }
+
+  function recommend(nRows, nFeatures, task, nClasses = 2) {
+    const out = task === "binary" || task === "regression" ? 1 : nClasses;
+    const cap = Math.max(8, Math.min(256, Math.floor(nRows / 20)));
+    if (nRows < 10000) {
+      const w1 = Math.min(32, cap);
+      return [
+        {name: "Small regularized MLP", graph: mlpGraph(nFeatures, out, [w1, Math.max(8, Math.floor(w1 / 2))], {dropout: 0.3, name: "small_mlp"}),
+          reason: `Only ${nRows.toLocaleString("en-US")} rows: a small network with heavy Dropout is less likely to memorize. On small tables simpler models often win, so compare against the baseline.`},
+        {name: "Tiny linear-ish model", graph: mlpGraph(nFeatures, out, [Math.min(16, cap)], {dropout: 0.1, name: "tiny_mlp"}),
+          reason: "One small hidden layer: close to logistic/linear regression, a strong sanity check for little data."},
+      ];
+    }
+    const w = Math.min(nRows < 100000 ? 128 : 256, cap * 2);
+    return [
+      {name: "Medium MLP with LayerNorm", graph: mlpGraph(nFeatures, out, [w, Math.floor(w / 2)], {dropout: 0.2, norm: "LayerNorm", name: "medium_mlp"}),
+        reason: `${nRows.toLocaleString("en-US")} rows is enough data for a mid-sized network; LayerNorm stabilizes training.`},
+      {name: "Residual MLP", graph: mlpGraph(nFeatures, out, [w, w, w, w], {dropout: 0.2, residual: true, norm: "LayerNorm", name: "residual_mlp"}),
+        reason: "Skip connections let gradients flow, so a deeper stack still trains."},
+    ];
+  }
+
+  function ruleBasedCopilot(prompt) {
+    const req = prompt.toLowerCase();
+    const num = (re, d) => { const m = req.match(re); return m ? parseInt(m[1], 10) : d; };
+    const classes = num(/(\d+)\s*(?:classes|categories|labels)/, 2), feats = num(/(\d+)\s*(?:features|columns|inputs)/, 10);
+    const small = ["small", "tiny", "simple", "light"].some(w => req.includes(w));
+    if (["image", "cnn", "picture", "photo", "convolution"].some(w => req.includes(w))) return cnnGraph(3, 32, classes, small ? 8 : 16, "copilot_cnn");
+    if (["attention", "transformer", "sequence"].some(w => req.includes(w))) return attentionGraph(feats, classes);
+    let hidden = small ? [16] : [64, 32];
+    if (["deep", "residual", "skip"].some(w => req.includes(w))) hidden = [32, 32, 32, 32];
+    return mlpGraph(feats, classes === 2 && !req.includes("regress") ? 1 : classes, hidden, {dropout: 0.2, residual: req.includes("residual") || req.includes("skip"), name: "copilot_mlp"});
+  }
+
+  function diffGraphs(a, b) {
+    const na = nodeMap(a), nb = nodeMap(b), key = e => `${e.src.node}->${e.dst.node}:${e.dst.port}`;
+    const ea = new Set(a.edges.map(key)), eb = new Set(b.edges.map(key));
+    const changed = {};
+    Object.keys(na).filter(i => nb[i] && (JSON.stringify(na[i].params) !== JSON.stringify(nb[i].params) || na[i].op !== nb[i].op)).forEach(i => changed[i] = {from: na[i].params, to: nb[i].params});
+    return {
+      added_nodes: Object.keys(nb).filter(i => !na[i]).sort(), removed_nodes: Object.keys(na).filter(i => !nb[i]).sort(), changed_nodes: changed,
+      added_edges: [...eb].filter(e => !ea.has(e)).sort(), removed_edges: [...ea].filter(e => !eb.has(e)).sort(),
+      identical: pyJson(a.nodes.map(n => [n.id, n.op, n.params])) === pyJson(b.nodes.map(n => [n.id, n.op, n.params])) && ea.size === eb.size && [...ea].every(e => eb.has(e)),
+    };
+  }
+
+  // ------------------------------------------------------------------ public API
+  function init(data) {
+    DATA.ops = data.ops || [];
+    DATA.opsByName = Object.fromEntries(DATA.ops.map(o => [o.name, o]));
+    DATA.examples = data.examples || {};
+    if (data.module_attrs) DATA.moduleAttrs = new Set(data.module_attrs);
+  }
+
+  root.NFEngine = Object.assign(root.NFEngine || {}, {
+    init, DATA, compileGraph, applyFix, generateSource, contentHash, normalizeGraph, render, describePatch,
+    recommend, mlpGraph, cnnGraph, ruleBasedCopilot, diffGraphs, parseParams, topoOrder, incoming, nodeMap, isValidNodeId, pyFloat,
+  });
+  if (typeof module !== "undefined" && module.exports) module.exports = root.NFEngine;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+</script>
+<script>
+/* NeuroForge in-browser Guided mode: CSV -> profile -> health check -> leakage guards -> baseline ->
+ * recommended MLP -> LR finder -> training with telemetry -> Advisor -> test metrics -> explanations -> files.
+ *
+ * A JavaScript port of guided.py for the zero-install demo. Differences from the Python app (stated in the UI):
+ * the baseline is a linear model (logistic / linear regression) instead of gradient boosting; feature importance
+ * is permutation importance instead of Integrated Gradients; training runs MLP graphs only (Dense, activations,
+ * Dropout, LayerNorm, Add, Multiply, Concat). The trained weights load into the generated PyTorch model.py.
+ */
+(function (root) {
+  "use strict";
+  const E = root.NFEngine || (typeof require !== "undefined" ? require("./engine.js") : null);
+
+  // ------------------------------------------------------------------ RNG
+  function rng(seed) {
+    let a = (seed >>> 0) + 0x9e3779b9;
+    return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function shuffle(arr, r) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+  const range = n => Array.from({length: n}, (_, i) => i);
+  const sleep = () => new Promise(r => setTimeout(r, 0));
+  const fmtInt = n => n.toLocaleString("en-US");
+  const pct0 = x => `${Math.round(x * 100)}%`;
+  const pct1 = x => `${(x * 100).toFixed(1)}%`;
+
+  // ------------------------------------------------------------------ CSV
+  const NULLS = new Set(["", "NA", "N/A", "null", "NaN"]);
+  function parseCSV(text) {
+    const rows = [];
+    let row = [], field = "", q = false, i = 0;
+    const sep = text.slice(0, text.indexOf("\n") >>> 0).includes("\t") && !text.slice(0, text.indexOf("\n") >>> 0).includes(",") ? "\t" : ",";
+    while (i < text.length) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+        else field += c;
+      } else if (c === '"') q = true;
+      else if (c === sep) { row.push(field); field = ""; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        row.push(field); field = "";
+        if (row.length > 1 || row[0] !== "") rows.push(row);
+        row = [];
+      } else field += c;
+      i++;
+    }
+    if (field !== "" || row.length) { row.push(field); rows.push(row); }
+    if (!rows.length) throw new Error("the file is empty");
+    const columns = rows[0].map(c => c.trim());
+    const data = rows.slice(1).map(r => columns.map((_, j) => (r[j] === undefined || NULLS.has(r[j].trim()) ? null : r[j].trim())));
+    const cols = {};
+    columns.forEach((c, j) => cols[c] = data.map(r => r[j]));
+    return {columns, n: data.length, cols};
+  }
+
+  // ------------------------------------------------------------------ profiling + roles (mirror profile.py / roles.py)
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?$/;
+  function columnType(vals) {
+    const nn = vals.filter(v => v !== null);
+    if (!nn.length) return "String";
+    if (nn.every(v => /^(true|false)$/i.test(v))) return "Boolean";
+    if (nn.every(v => v !== "" && Number.isFinite(Number(v)))) return nn.every(v => /^[+-]?\d+$/.test(v)) ? "Int64" : "Float64";
+    if (nn.every(v => DATE_RE.test(v) && !Number.isNaN(Date.parse(v)))) return "Date";
+    return "String";
+  }
+  function typedValues(vals, dtype) {
+    if (dtype === "Int64" || dtype === "Float64") return vals.map(v => (v === null ? null : Number(v)));
+    if (dtype === "Boolean") return vals.map(v => (v === null ? null : /^true$/i.test(v)));
+    if (dtype === "Date") return vals.map(v => (v === null ? null : Date.parse(v)));
+    return vals;
+  }
+  const nUnique = vals => new Set(vals.map(v => (v === null ? "\u0000null" : String(v)))).size;
+
+  function detectTask(vals, dtype) {
+    const nn = vals.filter(v => v !== null), u = new Set(nn.map(String)).size;
+    if (dtype === "Int64" || dtype === "Float64") {
+      const integral = dtype === "Int64" || nn.every(v => v === Math.round(v));
+      if (integral && u <= 10 && u / Math.max(nn.length, 1) < 0.05) return u === 2 ? "binary" : "multiclass";
+      return "regression";
+    }
+    return u === 2 ? "binary" : "multiclass";
+  }
+
+  function profileTable(table, target) {
+    const columns = table.columns.map(name => {
+      const raw = table.cols[name], dtype = columnType(raw), vals = typedValues(raw, dtype);
+      const nn = vals.filter(v => v !== null);
+      let kind = {Boolean: "boolean", Date: "datetime", Int64: "numeric", Float64: "numeric"}[dtype] || "categorical";
+      if (dtype === "String" && nn.length && new Set(nn).size > 0.5 * nn.length && nn.reduce((a, v) => a + v.length, 0) / nn.length > 30) kind = "text";
+      let stats = {};
+      if (kind === "numeric" && nn.length) {
+        const mean = nn.reduce((a, b) => a + b, 0) / nn.length;
+        const std = nn.length > 1 ? Math.sqrt(nn.reduce((a, b) => a + (b - mean) ** 2, 0) / (nn.length - 1)) : 0;
+        stats = {mean, std, min: Math.min(...nn), max: Math.max(...nn)};
+      } else if (kind === "categorical" || kind === "boolean") {
+        const counts = {}; nn.forEach(v => counts[v] = (counts[v] || 0) + 1);
+        stats = {top: Object.fromEntries(Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5))};
+      }
+      return {name, dtype, kind, missing_pct: +(100 * (vals.length - nn.length) / Math.max(vals.length, 1)).toFixed(2), n_unique: nUnique(vals), stats, _vals: vals};
+    });
+    const keys = range(table.n).map(i => table.columns.map(c => table.cols[c][i]).join("\u0001"));
+    const prof = {n_rows: table.n, n_cols: table.columns.length, columns, duplicate_rows: table.n - new Set(keys).size, target: null, task: null, class_balance: {}, fingerprint: fingerprint(table)};
+    if (target !== null && target !== undefined) {
+      const col = columns.find(c => c.name === target);
+      if (!col) throw new Error(`target column '${target}' not in dataset`);
+      prof.target = target;
+      prof.task = detectTask(col._vals, col.dtype);
+      if (prof.task !== "regression") {
+        const counts = {}; col._vals.filter(v => v !== null).forEach(v => counts[String(v)] = (counts[String(v)] || 0) + 1);
+        const total = Object.values(counts).reduce((a, b) => a + b, 0);
+        prof.class_balance = Object.fromEntries(Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, +(v / total).toFixed(4)]));
+      }
+    }
+    return prof;
+  }
+  function fingerprint(table) {
+    let h = 2166136261;
+    const s = table.columns.join(",") + "|" + table.n + "|" + range(Math.min(200, table.n)).map(i => table.columns.map(c => table.cols[c][i]).join(",")).join("\n");
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+    return h.toString(16).padStart(8, "0") + (table.n >>> 0).toString(16).padStart(8, "0");
+  }
+  const publicProfile = p => ({...p, columns: p.columns.map(({_vals, ...c}) => c)});
+
+  function looksLikeId(name) { const l = name.toLowerCase(); return l === "id" || l.endsWith("_id") || l.startsWith("id_") || l.endsWith("id"); }
+
+  function detectRoles(prof, overrides = {}) {
+    const out = {}, n = prof.n_rows;
+    prof.columns.forEach(c => {
+      const R = (role, reason) => out[c.name] = {name: c.name, role, reason};
+      if (c.name in overrides) return R(overrides[c.name], "set by you");
+      if (c.name === prof.target) return R("target", "this is what the model predicts");
+      if (c.n_unique <= 1) return R("constant", "has a single value, so it carries no information");
+      if (c.kind === "datetime") return R("date", "date column: used for time-based splitting, not as a feature");
+      if (c.kind === "text") return R("text", "free text: not used by tabular models in this version");
+      if ((c.kind === "categorical" || c.kind === "numeric") && n > 20 && c.n_unique >= 0.98 * (n - Math.round(n * c.missing_pct / 100)) && (c.kind === "categorical" || looksLikeId(c.name))) {
+        return R("id", `looks like an ID (unique in almost every row), so excluding '${c.name}'`);
+      }
+      if (c.kind === "numeric") return R("numeric", "numeric feature");
+      if (c.kind === "boolean") return R("boolean", "yes/no feature");
+      if (c.n_unique > 50) return R("categorical", `${c.n_unique} categories: rare values are grouped together`);
+      return R("categorical", "category feature (one-hot encoded)");
+    });
+    return out;
+  }
+
+  function healthCheck(prof, roles) {
+    const msgs = [];
+    Object.values(roles).forEach(r => {
+      if (["id", "constant", "text"].includes(r.role)) msgs.push(`Column '${r.name}': ${r.reason}.`);
+      if (r.role === "date") msgs.push(`Column '${r.name}' is a date: we will split by time (train on the past, test on the future).`);
+    });
+    prof.columns.forEach(c => {
+      if (c.missing_pct >= 20 && !["id", "constant"].includes((roles[c.name] || {}).role)) msgs.push(`Column '${c.name}' is ${Math.round(c.missing_pct)}% empty; missing values are filled with the median/most common value.`);
+    });
+    const bal = Object.values(prof.class_balance);
+    if (bal.length && Math.min(...bal) < 0.1) msgs.push(`Only ${pct0(Math.min(...bal))} of rows belong to the rarest class; we will use class weights and judge by ROC-AUC as well as accuracy.`);
+    if (prof.duplicate_rows) msgs.push(`${prof.duplicate_rows} duplicate rows found; check they are not copied between train and test.`);
+    if (prof.n_rows < 1000) msgs.push(`Only ${fmtInt(prof.n_rows)} rows: a simple model (or the baseline) may be best; expect noisy results.`);
+    return msgs;
+  }
+
+  // ------------------------------------------------------------------ split + preprocessing (fit on train only)
+  function makeSplit(n, y, classification, seed, timeOrder) {
+    if (timeOrder) {
+      const order = range(n).sort((a, b) => timeOrder[a] - timeOrder[b] || a - b);
+      const nt = Math.round(n * 0.15), nv = Math.round(n * 0.15);
+      return {train: order.slice(0, n - nv - nt), val: order.slice(n - nv - nt, n - nt), test: order.slice(n - nt), method: "time"};
+    }
+    const r = rng(seed);
+    const groups = {};
+    if (classification) range(n).forEach(i => (groups[y[i]] = groups[y[i]] || []).push(i));
+    const strat = classification && Object.values(groups).every(g => g.length >= 3);
+    const parts = strat ? Object.keys(groups).sort().map(k => groups[k]) : [range(n)];
+    const train = [], val = [], test = [];
+    parts.forEach(idx => {
+      shuffle(idx, r);
+      const nt = Math.max(strat ? 1 : 0, Math.round(idx.length * 0.15)), nv = Math.max(strat ? 1 : 0, Math.round(idx.length * 0.15));
+      test.push(...idx.slice(0, nt)); val.push(...idx.slice(nt, nt + nv)); train.push(...idx.slice(nt + nv));
+    });
+    const s = a => a.sort((p, q) => p - q);
+    return {train: s(train), val: s(val), test: s(test), method: strat ? "stratified" : "random"};
+  }
+
+  function median(a) { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : 0; }
+
+  function fitPreprocessor(cols, idx, roles) {
+    const numeric = [], categorical = [], boolean = [];
+    Object.values(roles).forEach(r => { if (r.role === "numeric") numeric.push(r.name); else if (r.role === "categorical") categorical.push(r.name); else if (r.role === "boolean") boolean.push(r.name); });
+    const prep = {numeric: {}, boolean: {}, categorical: {}, order: {numeric, boolean, categorical}, feature_names: []};
+    numeric.forEach(c => {
+      const v = idx.map(i => cols[c][i]).filter(x => x !== null);
+      const med = median(v), filled = idx.map(i => (cols[c][i] === null ? med : cols[c][i]));
+      const mean = filled.reduce((a, b) => a + b, 0) / Math.max(filled.length, 1);
+      const std = Math.sqrt(filled.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(filled.length, 1)) || 1;
+      prep.numeric[c] = {median: med, mean, std, min: v.length ? Math.min(...v) : 0, max: v.length ? Math.max(...v) : 0};
+      prep.feature_names.push(c);
+    });
+    boolean.forEach(c => {
+      const v = idx.map(i => cols[c][i]).filter(x => x !== null), t = v.filter(Boolean).length;
+      prep.boolean[c] = {fill: t >= v.length - t ? 1 : 0};
+      prep.feature_names.push(c);
+    });
+    categorical.forEach(c => {
+      const counts = {};
+      idx.forEach(i => { const v = cols[c][i] === null ? "__missing__" : String(cols[c][i]); counts[v] = (counts[v] || 0) + 1; });
+      const minCount = 0.01 * idx.length;
+      let frequent = Object.keys(counts).filter(k => counts[k] >= minCount).sort((a, b) => counts[b] - counts[a] || (a < b ? -1 : 1));
+      const hasRare = () => Object.keys(counts).length > frequent.length;
+      if (frequent.length > 20 || (frequent.length === 20 && hasRare())) frequent = frequent.slice(0, 19);
+      frequent.sort();
+      const infrequent = hasRare();
+      prep.categorical[c] = {categories: frequent, infrequent};
+      frequent.forEach(k => prep.feature_names.push(`${c}_${k}`));
+      if (infrequent) prep.feature_names.push(`${c}_infrequent_sklearn`);
+    });
+    return prep;
+  }
+
+  function transform(prep, cols, idx) {
+    const F = prep.feature_names.length, X = new Float32Array(idx.length * F);
+    idx.forEach((i, r) => {
+      let j = r * F;
+      prep.order.numeric.forEach(c => { const p = prep.numeric[c], v = cols[c][i]; X[j++] = ((v === null ? p.median : v) - p.mean) / p.std; });
+      prep.order.boolean.forEach(c => { const v = cols[c][i]; X[j++] = v === null ? prep.boolean[c].fill : v ? 1 : 0; });
+      prep.order.categorical.forEach(c => {
+        const p = prep.categorical[c], v = cols[c][i] === null ? "__missing__" : String(cols[c][i]), k = p.categories.indexOf(v);
+        if (k >= 0) X[j + k] = 1; else if (p.infrequent) X[j + p.categories.length] = 1;
+        j += p.categories.length + (p.infrequent ? 1 : 0);
+      });
+    });
+    return X;
+  }
+  const sourceColumn = (prep, feat) => prep.order.categorical.find(c => feat.startsWith(c + "_")) || feat;
+
+  // ------------------------------------------------------------------ leakage guards (binned single-feature model ~ depth-4 tree)
+  function detectTargetLeaks(cols, feats, tr, va, y, task) {
+    const out = [];
+    for (const c of feats) {
+      const enc = {}, code = v => (v === null ? -1 : typeof v === "number" ? v : (enc[v] = enc[v] ?? Object.keys(enc).length));
+      const a = tr.map(i => code(cols[c][i])), b = va.map(i => code(cols[c][i]));
+      const uniq = [...new Set(a)].sort((p, q) => p - q);
+      if (uniq.length < 2) continue;
+      const edges = uniq.length <= 16 ? uniq : range(15).map(k => uniq[Math.floor((k + 1) * uniq.length / 16)]);
+      const bin = v => { let lo = 0; while (lo < edges.length && v >= edges[lo]) lo++; return lo; };
+      const groups = {};
+      a.forEach((v, k) => (groups[bin(v)] = groups[bin(v)] || []).push(y.train[k]));
+      let score, metric;
+      if (task === "regression") {
+        const mean = arr => arr.reduce((p, q) => p + q, 0) / arr.length, gm = mean(y.train);
+        const pred = {}; Object.entries(groups).forEach(([k, g]) => pred[k] = g.length >= 5 ? mean(g) : gm);
+        score = r2(y.val, b.map(v => pred[bin(v)] ?? gm)); metric = "R²";
+      } else {
+        const mode = arr => { const cnt = {}; arr.forEach(v => cnt[v] = (cnt[v] || 0) + 1); return +Object.entries(cnt).sort((p, q) => q[1] - p[1])[0][0]; };
+        const gm = mode(y.train), pred = {};
+        Object.entries(groups).forEach(([k, g]) => pred[k] = g.length >= 5 ? mode(g) : gm);
+        score = balancedAccuracy(y.val, b.map(v => pred[bin(v)] ?? gm)); metric = "balanced accuracy";
+      }
+      if (score >= 0.97) out.push({column: c, score, metric, message: `Column '${c}' alone predicts the target with ${metric} ${pct1(score)}. That is suspiciously good: it may reveal the answer (a leak). If it would not be known at prediction time, exclude it.`});
+    }
+    return out.sort((p, q) => q.score - p.score);
+  }
+
+  // ------------------------------------------------------------------ metrics
+  function r2(y, p) {
+    const m = y.reduce((a, b) => a + b, 0) / y.length;
+    const res = y.reduce((a, v, i) => a + (v - p[i]) ** 2, 0), tot = y.reduce((a, v) => a + (v - m) ** 2, 0);
+    return tot === 0 ? 0 : 1 - res / tot;
+  }
+  function balancedAccuracy(y, p) {
+    const cls = [...new Set(y)], recalls = cls.map(c => { const idx = y.map((v, i) => (v === c ? i : -1)).filter(i => i >= 0); return idx.filter(i => p[i] === c).length / idx.length; });
+    return recalls.reduce((a, b) => a + b, 0) / recalls.length;
+  }
+  function aucBinary(y, s) {
+    const idx = range(y.length).sort((a, b) => s[a] - s[b]), ranks = new Float64Array(y.length);
+    for (let i = 0; i < idx.length;) { let j = i; while (j + 1 < idx.length && s[idx[j + 1]] === s[idx[i]]) j++; for (let k = i; k <= j; k++) ranks[idx[k]] = (i + j) / 2 + 1; i = j + 1; }
+    const pos = y.filter(v => v === 1).length, neg = y.length - pos;
+    if (!pos || !neg) return null;
+    let sum = 0; y.forEach((v, i) => { if (v === 1) sum += ranks[i]; });
+    return (sum - pos * (pos + 1) / 2) / (pos * neg);
+  }
+  const sigmoid = z => 1 / (1 + Math.exp(-z));
+  function toProbs(task, logits, K) {
+    const n = logits.length / K, P = [];
+    for (let i = 0; i < n; i++) {
+      if (task === "binary") { const p = sigmoid(logits[i]); P.push([1 - p, p]); }
+      else { const row = Array.from(logits.subarray(i * K, (i + 1) * K)), m = Math.max(...row), e = row.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b, 0); P.push(e.map(v => v / s)); }
+    }
+    return P;
+  }
+  const argmax = r => r.reduce((b, v, i) => (v > r[b] ? i : b), 0);
+  function score(task, y, logits, K) {
+    if (task === "regression") return {r2: r2(y, Array.from(logits))};
+    const P = toProbs(task, logits, K), pred = P.map(argmax);
+    const out = {accuracy: pred.filter((p, i) => p === y[i]).length / y.length};
+    if (task === "binary") { const a = aucBinary(y, P.map(p => p[1])); if (a !== null) out.roc_auc = a; }
+    else {
+      const aucs = range(P[0].length).map(c => aucBinary(y.map(v => (v === c ? 1 : 0)), P.map(p => p[c])));
+      if (aucs.every(a => a !== null)) out.roc_auc = aucs.reduce((a, b) => a + b, 0) / aucs.length;
+    }
+    return out;
+  }
+  const metricName = task => (task === "regression" ? "r2" : "accuracy");
+
+  // ------------------------------------------------------------------ network: graph executor with backprop (2-D tensors)
+  const TRAINABLE = new Set(["Input", "Dense", "ReLU", "LeakyReLU", "GELU", "SiLU", "Mish", "Tanh", "Sigmoid", "Dropout", "LayerNorm", "Add", "Multiply", "Concat", "Identity"]);
+  const ACTS = new Set(["ReLU", "LeakyReLU", "GELU", "SiLU", "Mish", "Tanh", "Sigmoid"]);
+  function erf(x) {  // Abramowitz-Stegun 7.1.26, |err| < 1.5e-7
+    const s = Math.sign(x), a = Math.abs(x), t = 1 / (1 + 0.3275911 * a);
+    return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a));
+  }
+  const softplus = x => (x > 20 ? x : Math.log1p(Math.exp(x)));
+
+  class Network {
+    constructor(compiled, seed) {
+      this.g = compiled.graph; this.shapes = compiled.shapes;
+      const unsupported = this.g.nodes.filter(n => !TRAINABLE.has(n.op) || this.shapes[n.id].length !== 2);
+      if (unsupported.length) throw new Error(`the browser trainer supports flat (tabular) MLP graphs only; unsupported: ${unsupported.map(n => `${n.id} (${n.op})`).join(", ")}. Use the Python app for these.`);
+      this.order = E.topoOrder(this.g);
+      this.nodes = E.nodeMap(this.g);
+      this.srcs = {}; this.order.forEach(id => this.srcs[id] = E.incoming(this.g, id).map(e => e.src.node));
+      this.params = {}; this.p = {};
+      const r = rng(seed);
+      const U = (n, b) => { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = (r() * 2 - 1) * b; return a; };
+      this.order.forEach(id => {
+        const n = this.nodes[id];
+        this.p[id] = E.parseParams(E.DATA.opsByName[n.op], n.params).params;
+        if (n.op === "Dense") {
+          const fin = this.shapes[this.srcs[id][0]][1], fout = this.p[id].out_features, b = 1 / Math.sqrt(fin);
+          this.params[id] = {weight: U(fout * fin, b), fin, fout};
+          if (this.p[id].bias) this.params[id].bias = U(fout, b);
+        } else if (n.op === "LayerNorm") {
+          const d = this.shapes[id][1];
+          this.params[id] = {weight: new Float32Array(d).fill(1), bias: new Float32Array(d)};
+        }
+      });
+      this.rand = rng(seed + 1);
+    }
+    width(id) { return this.shapes[id][1]; }
+    tensors() { const out = []; Object.entries(this.params).forEach(([id, p]) => ["weight", "bias"].forEach(k => p[k] && out.push([id, k, p[k]]))); return out; }
+    stateDict() {
+      const sd = {};
+      Object.entries(this.params).forEach(([id, p]) => {
+        if (p.fin !== undefined) sd[`${id}.weight`] = range(p.fout).map(o => Array.from(p.weight.subarray(o * p.fin, (o + 1) * p.fin)));
+        else sd[`${id}.weight`] = Array.from(p.weight);
+        if (p.bias) sd[`${id}.bias`] = Array.from(p.bias);
+      });
+      return sd;
+    }
+    snapshot() { return this.tensors().map(t => t[2].slice()); }
+    restore(s) { this.tensors().forEach((t, i) => t[2].set(s[i])); }
+
+    forward(X, B, train) {
+      const env = {}, cache = {};
+      this.env = env; this.cache = cache; this.B = B;
+      for (const id of this.order) {
+        const n = this.nodes[id], ins = this.srcs[id].map(s => env[s]), w = this.width(id);
+        let y;
+        switch (n.op) {
+          case "Input": y = X; break;
+          case "Identity": y = ins[0]; break;
+          case "Dense": {
+            const p = this.params[id], x = ins[0], fin = p.fin, fout = p.fout;
+            y = new Float32Array(B * fout);
+            for (let i = 0; i < B; i++) for (let o = 0; o < fout; o++) {
+              let s = p.bias ? p.bias[o] : 0; const wo = o * fin, xi = i * fin;
+              for (let k = 0; k < fin; k++) s += x[xi + k] * p.weight[wo + k];
+              y[i * fout + o] = s;
+            }
+            break;
+          }
+          case "Dropout": {
+            const q = this.p[id].p, x = ins[0];
+            if (!train || q === 0) { y = x; break; }
+            const m = new Float32Array(x.length), sc = 1 / (1 - q);
+            y = new Float32Array(x.length);
+            for (let i = 0; i < x.length; i++) { m[i] = this.rand() >= q ? sc : 0; y[i] = x[i] * m[i]; }
+            cache[id] = m; break;
+          }
+          case "LayerNorm": {
+            const x = ins[0], p = this.params[id], xhat = new Float32Array(x.length), rstd = new Float32Array(B);
+            y = new Float32Array(x.length);
+            for (let i = 0; i < B; i++) {
+              let m = 0; for (let k = 0; k < w; k++) m += x[i * w + k]; m /= w;
+              let v = 0; for (let k = 0; k < w; k++) v += (x[i * w + k] - m) ** 2; v /= w;
+              const rs = 1 / Math.sqrt(v + 1e-5); rstd[i] = rs;
+              for (let k = 0; k < w; k++) { const h = (x[i * w + k] - m) * rs; xhat[i * w + k] = h; y[i * w + k] = h * p.weight[k] + p.bias[k]; }
+            }
+            cache[id] = {xhat, rstd}; break;
+          }
+          case "Add": y = ins[0].slice(); ins.slice(1).forEach(x => { for (let i = 0; i < y.length; i++) y[i] += x[i]; }); break;
+          case "Multiply": y = ins[0].slice(); ins.slice(1).forEach(x => { for (let i = 0; i < y.length; i++) y[i] *= x[i]; }); break;
+          case "Concat": {
+            y = new Float32Array(B * w); let off = 0;
+            this.srcs[id].forEach((s, j) => { const ws = this.width(s), x = ins[j]; for (let i = 0; i < B; i++) for (let k = 0; k < ws; k++) y[i * w + off + k] = x[i * ws + k]; off += ws; });
+            break;
+          }
+          default: {  // activations
+            const x = ins[0]; y = new Float32Array(x.length);
+            const slope = n.op === "LeakyReLU" ? this.p[id].negative_slope : 0;
+            for (let i = 0; i < x.length; i++) {
+              const v = x[i];
+              switch (n.op) {
+                case "ReLU": y[i] = v > 0 ? v : 0; break;
+                case "LeakyReLU": y[i] = v > 0 ? v : slope * v; break;
+                case "GELU": y[i] = 0.5 * v * (1 + erf(v / Math.SQRT2)); break;
+                case "SiLU": y[i] = v * sigmoid(v); break;
+                case "Mish": y[i] = v * Math.tanh(softplus(v)); break;
+                case "Tanh": y[i] = Math.tanh(v); break;
+                case "Sigmoid": y[i] = sigmoid(v); break;
+              }
+            }
+          }
+        }
+        env[id] = y;
+      }
+      return env[this.g.outputs[0]];
+    }
+
+    backward(dOut) {
+      const B = this.B, env = this.env, grads = {[this.g.outputs[0]]: dOut};
+      this.grads = {};
+      const acc = (id, g) => { if (!grads[id]) grads[id] = g; else { const t = grads[id]; for (let i = 0; i < t.length; i++) t[i] += g[i]; } };
+      for (let oi = this.order.length - 1; oi >= 0; oi--) {
+        const id = this.order[oi], dy = grads[id], n = this.nodes[id], srcs = this.srcs[id];
+        if (!dy || n.op === "Input") continue;
+        const x = srcs.length ? env[srcs[0]] : null, w = this.width(id);
+        switch (n.op) {
+          case "Identity": acc(srcs[0], dy.slice()); break;
+          case "Dense": {
+            const p = this.params[id], fin = p.fin, fout = p.fout, dW = new Float32Array(p.weight.length), dx = new Float32Array(B * fin);
+            const db = p.bias ? new Float32Array(fout) : null;
+            for (let i = 0; i < B; i++) for (let o = 0; o < fout; o++) {
+              const g = dy[i * fout + o]; if (g === 0) continue;
+              if (db) db[o] += g;
+              const wo = o * fin, xi = i * fin;
+              for (let k = 0; k < fin; k++) { dW[wo + k] += g * x[xi + k]; dx[xi + k] += g * p.weight[wo + k]; }
+            }
+            this.grads[id] = {weight: dW, bias: db};
+            acc(srcs[0], dx); break;
+          }
+          case "Dropout": { const m = this.cache[id]; if (!m) { acc(srcs[0], dy.slice()); break; } const dx = new Float32Array(dy.length); for (let i = 0; i < dy.length; i++) dx[i] = dy[i] * m[i]; acc(srcs[0], dx); break; }
+          case "LayerNorm": {
+            const p = this.params[id], {xhat, rstd} = this.cache[id], dx = new Float32Array(dy.length), dg = new Float32Array(w), dbeta = new Float32Array(w);
+            for (let i = 0; i < B; i++) {
+              let s1 = 0, s2 = 0;
+              for (let k = 0; k < w; k++) { const j = i * w + k, dh = dy[j] * p.weight[k]; dg[k] += dy[j] * xhat[j]; dbeta[k] += dy[j]; s1 += dh; s2 += dh * xhat[j]; }
+              for (let k = 0; k < w; k++) { const j = i * w + k, dh = dy[j] * p.weight[k]; dx[j] = rstd[i] * (dh - s1 / w - xhat[j] * s2 / w); }
+            }
+            this.grads[id] = {weight: dg, bias: dbeta};
+            acc(srcs[0], dx); break;
+          }
+          case "Add": srcs.forEach(s => acc(s, dy.slice())); break;
+          case "Multiply": srcs.forEach((s, j) => { const dx = dy.slice(); srcs.forEach((o, k) => { if (k !== j) { const v = env[o]; for (let i = 0; i < dx.length; i++) dx[i] *= v[i]; } }); acc(s, dx); }); break;
+          case "Concat": {
+            let off = 0;
+            srcs.forEach(s => { const ws = this.width(s), dx = new Float32Array(B * ws); for (let i = 0; i < B; i++) for (let k = 0; k < ws; k++) dx[i * ws + k] = dy[i * w + off + k]; acc(s, dx); off += ws; });
+            break;
+          }
+          default: {
+            const y = env[id], dx = new Float32Array(dy.length), slope = n.op === "LeakyReLU" ? this.p[id].negative_slope : 0;
+            for (let i = 0; i < dy.length; i++) {
+              const v = x[i]; let d;
+              switch (n.op) {
+                case "ReLU": d = v > 0 ? 1 : 0; break;
+                case "LeakyReLU": d = v > 0 ? 1 : slope; break;
+                case "GELU": d = 0.5 * (1 + erf(v / Math.SQRT2)) + v * Math.exp(-0.5 * v * v) / Math.sqrt(2 * Math.PI); break;
+                case "SiLU": { const s = sigmoid(v); d = s * (1 + v * (1 - s)); break; }
+                case "Mish": { const sp = softplus(v), t = Math.tanh(sp); d = t + v * (1 - t * t) * sigmoid(v); break; }
+                case "Tanh": d = 1 - y[i] * y[i]; break;
+                case "Sigmoid": d = y[i] * (1 - y[i]); break;
+              }
+              dx[i] = dy[i] * d;
+            }
+            acc(srcs[0], dx);
+          }
+        }
+      }
+    }
+
+    predict(X, n) {
+      const F = this.width(this.g.inputs[0]), K = this.width(this.g.outputs[0]), out = new Float32Array(n * K);
+      for (let i = 0; i < n; i += 1024) { const b = Math.min(1024, n - i); out.set(this.forward(X.subarray(i * F, (i + b) * F), b, false), i * K); }
+      return out;
+    }
+  }
+
+  // ------------------------------------------------------------------ loss / optimizer / trainer (mirror engine/trainer.py)
+  function makeLoss(task, yTrain, K) {
+    if (task === "regression") {
+      return (z, y) => { let L = 0; const d = new Float32Array(z.length); for (let i = 0; i < z.length; i++) { const e = z[i] - y[i]; L += e * e; d[i] = 2 * e / z.length; } return [L / z.length, d]; };
+    }
+    if (task === "binary") {
+      const pos = yTrain.filter(v => v === 1).length, neg = yTrain.length - pos, pw = pos > 0 && neg / Math.max(pos, 1) > 1.5 ? neg / pos : 1;
+      return (z, y) => {
+        let L = 0; const d = new Float32Array(z.length);
+        for (let i = 0; i < z.length; i++) { const t = y[i], s = sigmoid(z[i]); L += pw * t * softplus(-z[i]) + (1 - t) * softplus(z[i]); d[i] = (pw * t * (s - 1) + (1 - t) * s) / z.length; }
+        return [L / z.length, d];
+      };
+    }
+    const counts = new Array(K).fill(0); yTrain.forEach(v => counts[v]++);
+    const cl = counts.map(c => Math.max(c, 1)), weighted = Math.max(...cl) / Math.min(...cl) > 1.5;
+    const wt = cl.map(c => (weighted ? yTrain.length / (K * c) : 1));
+    return (z, y) => {
+      const B = y.length, d = new Float32Array(z.length); let L = 0, W = 0;
+      for (let i = 0; i < B; i++) {
+        let m = -Infinity; for (let k = 0; k < K; k++) m = Math.max(m, z[i * K + k]);
+        let s = 0; for (let k = 0; k < K; k++) s += Math.exp(z[i * K + k] - m);
+        const w = wt[y[i]]; W += w; L += w * (Math.log(s) + m - z[i * K + y[i]]);
+        for (let k = 0; k < K; k++) d[i * K + k] = w * (Math.exp(z[i * K + k] - m) / s - (k === y[i] ? 1 : 0));
+      }
+      for (let i = 0; i < d.length; i++) d[i] /= W;
+      return [L / W, d];
+    };
+  }
+
+  class AdamW {
+    constructor(net, lr, wd) { this.net = net; this.lr = lr; this.wd = wd; this.t = 0; this.m = net.tensors().map(t => new Float32Array(t[2].length)); this.v = net.tensors().map(t => new Float32Array(t[2].length)); }
+    step(clip) {
+      const ts = this.net.tensors(), gs = ts.map(([id, k]) => this.net.grads[id] && this.net.grads[id][k]);
+      let norm = 0; gs.forEach(g => { if (g) for (let i = 0; i < g.length; i++) norm += g[i] * g[i]; });
+      norm = Math.sqrt(norm);
+      const sc = clip && norm > clip ? clip / (norm + 1e-6) : 1;
+      this.t++;
+      const b1 = 0.9, b2 = 0.999, c1 = 1 - b1 ** this.t, c2 = 1 - b2 ** this.t;
+      ts.forEach(([, , p], j) => {
+        const g = gs[j]; if (!g) return;
+        const m = this.m[j], v = this.v[j];
+        for (let i = 0; i < p.length; i++) {
+          const gi = g[i] * sc;
+          p[i] *= 1 - this.lr * this.wd;
+          m[i] = b1 * m[i] + (1 - b1) * gi; v[i] = b2 * v[i] + (1 - b2) * gi * gi;
+          p[i] -= this.lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8);
+        }
+      });
+      return norm;
+    }
+  }
+
+  function batchOf(X, y, idx, F, K, task) {
+    const xb = new Float32Array(idx.length * F), yb = task === "regression" ? new Float32Array(idx.length) : new Int32Array(idx.length);
+    idx.forEach((r, i) => { xb.set(X.subarray(r * F, (r + 1) * F), i * F); yb[i] = y[r]; });
+    return [xb, yb];
+  }
+
+  function findLR(compiled, X, y, cfg, F, K) {
+    const net = new Network(compiled, cfg.seed), loss = makeLoss(cfg.task, Array.from(y), K), opt = new AdamW(net, 1e-7, cfg.weight_decay);
+    const r = rng(cfg.seed + 7), n = y.length, bs = Math.min(cfg.batch_size, n), steps = 100, gamma = (1 / 1e-7) ** (1 / (steps - 1));
+    const lrs = [], losses = []; let avg = 0, best = Infinity, lr = 1e-7;
+    for (let i = 0; i < steps; i++) {
+      opt.lr = lr;
+      const idx = shuffle(range(n), r).slice(0, bs), [xb, yb] = batchOf(X, y, idx, F, K, cfg.task);
+      const [L, d] = loss(net.forward(xb, bs, true), yb); net.backward(d); opt.step(null);
+      avg = 0.9 * avg + 0.1 * L; const smooth = avg / (1 - 0.9 ** (i + 1));
+      lrs.push(lr); losses.push(smooth); best = Math.min(best, smooth);
+      if (!Number.isFinite(smooth) || (smooth > 4 * best + 1e-9 && i > 10)) break;
+      lr *= gamma;
+    }
+    if (losses.length < 5) return {lrs, losses, suggested: cfg.lr};
+    const k = losses.indexOf(Math.min(...losses));
+    return {lrs, losses, suggested: Math.min(1e-2, Math.max(1e-4, lrs[k] / 10))};
+  }
+
+  async function train(compiled, data, cfg, onEpoch, shouldStop) {
+    const {F, K} = data, net = new Network(compiled, cfg.seed), loss = makeLoss(cfg.task, Array.from(data.yTr), K);
+    const n = data.yTr.length, bs = Math.max(2, Math.min(cfg.batch_size, n)), steps = Math.max(1, Math.floor(n / bs));
+    const total = steps * cfg.epochs, warm = Math.floor(cfg.warmup_frac * total), opt = new AdamW(net, cfg.lr, cfg.weight_decay);
+    const sched = s => (s < warm ? (s + 1) / Math.max(warm, 1) : 0.5 * (1 + Math.cos(Math.PI * Math.min((s - warm) / Math.max(total - warm, 1), 1))) * 0.99 + 0.01);
+    const r = rng(cfg.seed + 3), history = [];
+    let best = Infinity, bestEpoch = -1, bad = 0, bestState = null, step = 0, reason = "max_epochs", diverged = false;
+    const t0 = Date.now();
+    const layers = Object.keys(net.params), acts = net.order.filter(id => ACTS.has(net.nodes[id].op));
+    for (let epoch = 0; epoch < cfg.epochs; epoch++) {
+      const perm = shuffle(range(n), r), tel = {};
+      let running = 0, seen = 0;
+      for (let b = 0; b < steps; b++) {
+        const idx = perm.slice(b * bs, (b + 1) * bs);
+        if (idx.length < 2) continue;
+        const [xb, yb] = batchOf(data.xTr, data.yTr, idx, F, K, cfg.task);
+        const [L, d] = loss(net.forward(xb, idx.length, true), yb);
+        if (!Number.isFinite(L)) { diverged = true; break; }
+        net.backward(d);
+        const sample = b === 0 || step % cfg.telemetry_every === 0;
+        let before = null;
+        if (sample) {
+          layers.forEach(id => {
+            const g = net.grads[id]; if (!g) return;
+            let s = 0; [g.weight, g.bias].forEach(a => { if (a) for (let i = 0; i < a.length; i++) s += a[i] * a[i]; });
+            (tel[id] = tel[id] || {g: [], u: []}).g.push(Math.sqrt(s));
+          });
+          acts.forEach(id => {
+            const y = net.env[id], w = net.width(id), B = idx.length; let dead = 0, mean = 0;
+            for (let k = 0; k < w; k++) { let mx = 0; for (let i = 0; i < B; i++) { const v = Math.abs(y[i * w + k]); if (v > mx) mx = v; } if (mx < 1e-6) dead++; }
+            for (let i = 0; i < y.length; i++) mean += y[i];
+            mean /= y.length; let v2 = 0; for (let i = 0; i < y.length; i++) v2 += (y[i] - mean) ** 2;
+            (tel[id] = tel[id] || {g: [], u: [], a: []}).a = (tel[id].a || []).concat([[mean, Math.sqrt(v2 / Math.max(y.length - 1, 1)), dead / w]]);
+          });
+          before = net.snapshot();
+        }
+        opt.lr = cfg.lr * sched(step);
+        opt.step(cfg.grad_clip);
+        if (sample) {
+          const after = net.tensors(); let ti = 0;
+          layers.forEach(id => {
+            let dn = 0, wn = 0;
+            ["weight", "bias"].forEach(k => { const p = net.params[id][k]; if (!p) return; const old = before[ti++]; for (let i = 0; i < p.length; i++) { dn += (p[i] - old[i]) ** 2; wn += p[i] * p[i]; } });
+            if (tel[id]) tel[id].u.push(Math.sqrt(dn) / (Math.sqrt(wn) + 1e-12));
+          });
+          void after;
+        }
+        running += L * idx.length; seen += idx.length; step++;
+      }
+      if (diverged) {
+        history.push({epoch, train_loss: NaN, val_loss: NaN, diverged: true});
+        reason = "diverged (loss became NaN/Inf)"; onEpoch && onEpoch(history[history.length - 1]); break;
+      }
+      const vl = net.predict(data.xVa, data.yVa.length), [valLoss] = loss(vl, data.yVa), m = score(cfg.task, Array.from(data.yVa), vl, K);
+      const telemetry = {};
+      Object.entries(tel).forEach(([id, t]) => {
+        const row = {}, mean = a => a.reduce((p, q) => p + q, 0) / a.length;
+        if (t.g && t.g.length) row.grad_norm = mean(t.g);
+        if (t.u && t.u.length) row.update_ratio = mean(t.u);
+        if (t.a && t.a.length) { row.act_mean = mean(t.a.map(x => x[0])); row.act_std = mean(t.a.map(x => x[1])); row.dead_frac = mean(t.a.map(x => x[2])); }
+        telemetry[id] = row;
+      });
+      const rec = {epoch, train_loss: running / Math.max(seen, 1), val_loss: valLoss, val_metric: m[metricName(cfg.task)], metric_name: metricName(cfg.task), lr: opt.lr, telemetry};
+      history.push(rec);
+      if (valLoss < best - 1e-9) { best = valLoss; bestEpoch = epoch; bad = 0; bestState = net.snapshot(); } else bad++;
+      onEpoch && onEpoch(rec);
+      await sleep();
+      if (shouldStop && shouldStop()) { reason = "cancelled"; break; }
+      if (bad >= cfg.patience) { reason = `early_stopping (no improvement for ${cfg.patience} epochs)`; break; }
+    }
+    if (bestState) net.restore(bestState);
+    return {net, history, best_epoch: bestEpoch, stopped_reason: reason, diverged, device: "browser (JavaScript, CPU)", seconds: (Date.now() - t0) / 1000, config: cfg};
+  }
+
+  // ------------------------------------------------------------------ advisor (mirror engine/advisor.py)
+  function meanOverLast(history, field, k = 3) {
+    const out = {};
+    history.slice(-k).forEach(rec => Object.entries(rec.telemetry || {}).forEach(([l, row]) => { if (field in row) (out[l] = out[l] || []).push(row[field]); }));
+    return Object.fromEntries(Object.entries(out).map(([l, v]) => [l, v.reduce((a, b) => a + b, 0) / v.length]));
+  }
+  const medianOf = a => median(a);
+  function advise(history) {
+    const advice = [], A = (code, severity, title, evidence, suggestion, nodes = [], learn_more = null) => advice.push({code, severity, title, evidence, suggestion, nodes, learn_more});
+    if (!history.length) return advice;
+    const losses = history.map(h => h.train_loss ?? NaN);
+    const bad = history.find(h => h.diverged || !Number.isFinite(h.train_loss ?? 0));
+    if (bad) A("NF0403", "error", "Training blew up (loss became NaN or infinite)", `A non-finite loss was seen at epoch ${bad.epoch}.`, "Enable gradient clipping, lower the learning rate (try the LR finder), or use bf16 instead of fp16.");
+    const ratios = meanOverLast(history, "update_ratio");
+    const ordered = Object.keys(history[history.length - 1].telemetry || {}).filter(l => l in ratios);
+    if (ordered.length >= 3) {
+      const third = Math.max(1, Math.floor(ordered.length / 3)), first = ordered.slice(0, third), last = ordered.slice(-third);
+      const rf = first.reduce((a, l) => a + ratios[l], 0) / first.length, rl = last.reduce((a, l) => a + ratios[l], 0) / last.length;
+      if (rl > 1e-4 && rf < rl / 100) A("NF0401", "warning", "Early layers are barely learning (vanishing gradients)", `Update-to-weight ratio is ${rf.toExponential(1)} in the first layers vs ${rl.toExponential(1)} in the last.`, "Add residual connections or normalization, and prefer GELU/SiLU over Sigmoid/Tanh.", first, "Add");
+    }
+    const rv = Object.values(ratios);
+    if (rv.length) {
+      const med = medianOf(rv);
+      if (med > 0.05) A("NF0406", "warning", "Weights are changing very fast (learning rate looks too high)", `Median update-to-weight ratio is ${med.toExponential(1)}; healthy is roughly 1e-3.`, "Lower the learning rate (run the LR finder) or increase gradient clipping.");
+      else if (med < 1e-5 && history.length >= 3) A("NF0407", "warning", "Weights are barely changing (learning rate looks too low)", `Median update-to-weight ratio is ${med.toExponential(1)}; healthy is roughly 1e-3.`, "Run the LR finder and raise the learning rate.");
+    }
+    const dead = meanOverLast(history, "dead_frac"), badL = Object.keys(dead).filter(l => dead[l] > 0.5).sort();
+    if (badL.length) A("NF0402", "warning", "Many neurons are dead (always output zero)", `${pct0(Math.max(...badL.map(l => dead[l])))} of units in ${badL.join(", ")} never activate.`, "Lower the learning rate, switch to LeakyReLU/GELU, or check input scaling.", badL, "LeakyReLU");
+    const val = history.filter(h => "val_loss" in h).map(h => h.val_loss);
+    if (val.length >= 5) {
+      const b = val.indexOf(Math.min(...val));
+      if (val.length - 1 - b >= 3 && val[val.length - 1] > val[b] * 1.05 && losses[losses.length - 1] < losses[b]) {
+        A("NF0404", "warning", "The model is starting to memorize the training data (overfitting)", `Validation loss was best at epoch ${b} (${val[b].toFixed(3)}) and is now ${val[val.length - 1].toFixed(3)} while training loss keeps falling.`, "Use more Dropout or weight decay, a smaller model, or stop earlier (early stopping already restores the best epoch).", [], "Dropout");
+      }
+    }
+    if (history.length >= 4) {
+      const head = Math.max(3, Math.floor(history.length / 5)), f = losses[0], ref = losses[head - 1];
+      if (f > 0 && (f - ref) / Math.abs(f) < 0.01 && (f - losses[losses.length - 1]) / Math.abs(f) < 0.02) A("NF0405", "error", "Training loss is flat from the start (not learning)", `Loss went from ${f.toFixed(3)} to ${losses[losses.length - 1].toFixed(3)} over ${history.length} epochs.`, "Run the LR finder, and check that the target column is aligned with the rows.");
+    }
+    return advice;
+  }
+  function trafficLight(advice) {
+    const c = new Set(advice.map(a => a.code));
+    if (c.has("NF0403")) return {light: "red", label: "diverged", why: "The loss became NaN/Inf."};
+    if (c.has("NF0405")) return {light: "red", label: "stuck", why: "The loss is not decreasing."};
+    if (c.has("NF0404")) return {light: "yellow", label: "overfitting", why: "Training keeps improving while validation gets worse."};
+    if (["NF0401", "NF0402", "NF0406", "NF0407"].some(x => c.has(x))) return {light: "yellow", label: "learning, with warnings", why: "See the advice for specifics."};
+    return {light: "green", label: "learning well", why: "Loss decreases and validation tracks training."};
+  }
+
+  // ------------------------------------------------------------------ explanations
+  function compareSentence(task, nnM, base) {
+    const m = metricName(task), diff = (nnM[m] - base.metrics[m]) * 100, label = m === "accuracy" ? "accuracy" : "R²";
+    const a = nnM[m].toFixed(3), b = base.metrics[m].toFixed(3);
+    if (Math.abs(diff) < 0.5) return `Your model ties the simple baseline (${base.name}) on ${label} (${a} vs ${b}).`;
+    if (diff > 0) return `Your model beats the simple baseline (${base.name}) by ${diff.toFixed(1)} points of ${label} (${a} vs ${b}).`;
+    return `The simple baseline (${base.name}) beats your model by ${(-diff).toFixed(1)} points of ${label} (${b} vs ${a}). On small tabular data simpler models often win; consider using it.`;
+  }
+  function confusionSentence(y, pred, classes) {
+    const K = classes.length, cm = range(K).map(() => new Array(K).fill(0));
+    y.forEach((t, i) => cm[t][pred[i]]++);
+    let bi = -1, bj = -1, bv = 0;
+    for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) if (i !== j && cm[i][j] > bv) { bv = cm[i][j]; bi = i; bj = j; }
+    if (bi < 0) return "The model made no mistakes on the test set.";
+    return `The model most often confuses ${classes[bi]} with ${classes[bj]} (${bv} of ${cm[bi].reduce((a, b) => a + b, 0)} ${classes[bi]} cases).`;
+  }
+  function ece(y, P, bins = 10) {
+    let e = 0;
+    for (let b = 0; b < bins; b++) {
+      const lo = b / bins, hi = (b + 1) / bins, idx = P.map((p, i) => [Math.max(...p), i]).filter(([c]) => c > lo && c <= hi);
+      if (!idx.length) continue;
+      const acc = idx.filter(([, i]) => argmax(P[i]) === y[i]).length / idx.length, conf = idx.reduce((a, [c]) => a + c, 0) / idx.length;
+      e += idx.length / y.length * Math.abs(acc - conf);
+    }
+    return e;
+  }
+  const calibrationSentence = e => (e < 0.05
+    ? `Its confidence is well calibrated (expected calibration error ${e.toFixed(3)}): when it says 90%, it is right about 90% of the time.`
+    : `Its confidence is off by about ${pct0(e)} on average (calibration error ${e.toFixed(3)}); treat its probabilities as rough.`);
+  function bootstrapCI(task, y, logits, K, metric, seed, n = 200) {
+    const r = rng(seed + 11), N = y.length, vals = [];
+    for (let b = 0; b < n; b++) {
+      const idx = range(N).map(() => Math.floor(r() * N));
+      const sub = new Float32Array(N * K); idx.forEach((i, j) => sub.set(logits.subarray(i * K, (i + 1) * K), j * K));
+      const s = score(task, idx.map(i => y[i]), sub, K)[metric];
+      if (Number.isFinite(s)) vals.push(s);
+    }
+    vals.sort((a, b) => a - b);
+    const q = p => vals[Math.min(vals.length - 1, Math.max(0, Math.round(p * (vals.length - 1))))];
+    return [q(0.025), q(0.975)];
+  }
+
+  // ------------------------------------------------------------------ artifacts
+  function modelCard(info) {
+    const L = [`# Model card: ${info.name}`, "", "## Intended use", `Predict \`${info.target}\` from tabular features.`, "",
+      "Not validated for use on populations or time periods different from the training data.", "",
+      "## Data", `- Rows: ${fmtInt(info.n_rows)}  |  Features used: ${info.n_features}  |  Task: ${info.task}`,
+      `- Dataset fingerprint: \`${info.fingerprint}\`  |  Split: ${info.split_method} (seed ${info.seed})`,
+      `- Train / validation / test rows: ${info.n_train} / ${info.n_val} / ${info.n_test}`];
+    if (Object.keys(info.class_balance).length) L.push("- Class balance: " + Object.entries(info.class_balance).map(([k, v]) => `${k}: ${pct1(v)}`).join(", "));
+    info.excluded.forEach(e => L.push(`- Excluded \`${e.name}\`: ${e.reason}`));
+    L.push("", "## Model", `- Architecture hash: \`${info.graph_hash}\`  |  Parameters: ${fmtInt(info.params)}`,
+      `- Trained in: ${info.device}  |  Epochs run: ${info.epochs_run} (${info.stopped_reason})  |  Learning rate: ${info.lr.toExponential(1)}`, "",
+      "## Test-set performance (95% bootstrap CI)");
+    Object.entries(info.metrics).forEach(([k, v]) => L.push(`- **${k}**: ${v.toFixed(3)}${k === info.primary ? ` [${info.ci[0].toFixed(3)}, ${info.ci[1].toFixed(3)}]` : ""}`));
+    if (Object.keys(info.per_class).length) {
+      L.push("", "### Per-class", "| class | precision | recall | support |", "|---|---|---|---|");
+      Object.entries(info.per_class).forEach(([c, r]) => L.push(`| ${c} | ${r.precision.toFixed(2)} | ${r.recall.toFixed(2)} | ${r.support} |`));
+    }
+    L.push("", "## Baseline comparison", info.comparison, "", "## What the model learned", ...info.explanations.map(s => `- ${s}`));
+    if (Object.keys(info.top_features).length) {
+      L.push("", "### Most influential columns (permutation importance on the test set)");
+      Object.entries(info.top_features).slice(0, 8).forEach(([k, v], i) => L.push(`${i + 1}. \`${k}\` (${pct1(v)})`));
+    }
+    L.push("", "## Known limitations and warnings", ...(info.warnings.length ? info.warnings.map(w => `- ${w}`) : ["- No automated warnings were raised."]));
+    L.push("", "## Use the model", "Download `model.py`, `weights.json`, `preprocessing.json` and `predict.py` into one folder, then:", "",
+      "```bash", "pip install torch pandas numpy", "python predict.py new_rows.csv", "```", "",
+      "---", "Generated by the NeuroForge browser demo. Review before relying on these numbers.");
+    return L.join("\n") + "\n";
+  }
+
+  const PREDICT_PY = `"""Predict with a model trained in the NeuroForge browser demo.
+
+    pip install torch pandas numpy
+    python predict.py new_rows.csv            # prints one prediction per row
+
+Needs model.py, weights.json and preprocessing.json in the same folder.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
+from model import Model  # noqa: E402
+
+PREP = json.loads((HERE / "preprocessing.json").read_text())
+
+
+def transform(df: pd.DataFrame) -> np.ndarray:
+    cols = []
+    for c in PREP["order"]["numeric"]:
+        p = PREP["numeric"][c]
+        v = pd.to_numeric(df[c], errors="coerce").fillna(p["median"]).to_numpy(dtype=float)
+        cols.append(((v - p["mean"]) / p["std"])[:, None])
+    for c in PREP["order"]["boolean"]:
+        s = df[c].map(lambda x: np.nan if pd.isna(x) else float(str(x).lower() in ("true", "1", "1.0", "yes")))
+        cols.append(s.fillna(PREP["boolean"][c]["fill"]).to_numpy(dtype=float)[:, None])
+    for c in PREP["order"]["categorical"]:
+        p = PREP["categorical"][c]
+        s = df[c].map(lambda x: "__missing__" if pd.isna(x) else str(x))
+        block = np.zeros((len(df), len(p["categories"]) + int(p["infrequent"])))
+        for i, v in enumerate(s):
+            if v in p["categories"]:
+                block[i, p["categories"].index(v)] = 1
+            elif p["infrequent"]:
+                block[i, -1] = 1
+        cols.append(block)
+    return np.concatenate(cols, axis=1).astype(np.float32)
+
+
+def predict(df: pd.DataFrame) -> list:
+    model = Model().eval()
+    weights = json.loads((HERE / "weights.json").read_text())
+    model.load_state_dict({k: torch.tensor(v) for k, v in weights.items()})
+    with torch.no_grad():
+        out = model(torch.from_numpy(transform(df))).numpy()
+    task = PREP["task"]
+    if task == "regression":
+        return (out.reshape(-1) * PREP["target_std"] + PREP["target_mean"]).tolist()
+    if task == "binary":
+        return [PREP["classes"][int(p >= 0.5)] for p in 1 / (1 + np.exp(-out.reshape(-1)))]
+    return [PREP["classes"][i] for i in out.argmax(axis=1)]
+
+
+if __name__ == "__main__":
+    for p in predict(pd.read_csv(sys.argv[1])):
+        print(p)
+`;
+
+  // ------------------------------------------------------------------ the pipeline
+  async function runGuided({table, target, epochs = 60, seed = 0, overrides = {}, graph = null, lr = null, onEvent, shouldStop}) {
+    const emit = onEvent || (() => {});
+    emit({stage: "profile"});
+    const keep = range(table.n).filter(i => table.cols[target][i] !== null);
+    const t2 = {columns: table.columns, n: keep.length, cols: Object.fromEntries(table.columns.map(c => [c, keep.map(i => table.cols[c][i])]))};
+    const prof = profileTable(t2, target), roles = detectRoles(prof, overrides), health = healthCheck(prof, roles), task = prof.task;
+    const cols = Object.fromEntries(prof.columns.map(c => [c.name, c._vals]));
+    emit({stage: "health", messages: health, profile: publicProfile(prof)});
+
+    const dateCols = Object.values(roles).filter(r => r.role === "date").map(r => r.name);
+    const yRaw = cols[target].map(String), classes = task === "regression" ? [] : [...new Set(yRaw)].sort();
+    const split = makeSplit(t2.n, yRaw, task !== "regression", seed, dateCols.length ? cols[dateCols[0]] : null);
+    const feats = Object.values(roles).filter(r => ["numeric", "categorical", "boolean"].includes(r.role)).map(r => r.name);
+    if (!feats.length) throw new Error("no usable feature columns after automatic role detection");
+
+    let tMean = 0, tStd = 1;
+    if (task === "regression") {
+      const v = split.train.map(i => cols[target][i]); tMean = v.reduce((a, b) => a + b, 0) / v.length;
+      tStd = Math.sqrt(v.reduce((a, b) => a + (b - tMean) ** 2, 0) / v.length) || 1;
+    }
+    const enc = idx => (task === "regression" ? Float32Array.from(idx.map(i => (cols[target][i] - tMean) / tStd)) : Int32Array.from(idx.map(i => classes.indexOf(yRaw[i]))));
+    const yTr = enc(split.train), yVa = enc(split.val), yTe = enc(split.test);
+
+    const warnings = [];
+    const leaks = detectTargetLeaks(cols, feats, split.train, split.val, {train: Array.from(yTr), val: Array.from(yVa)}, task);
+    leaks.forEach(l => { health.push(l.message); warnings.push(l.message); });
+    const key = i => feats.concat([target]).map(c => String(cols[c][i])).join("\u0001"), trKeys = new Set(split.train.map(key));
+    const dup = split.test.filter(i => trKeys.has(key(i))).length;
+    if (dup) { const m = `${dup} test ${dup === 1 ? "row is an exact copy" : "rows are exact copies"} of training rows, so test scores are optimistic.`; health.push(m); warnings.push(m); }
+    emit({stage: "leakage", findings: leaks, messages: health});
+
+    const prep = fitPreprocessor(cols, split.train, roles), F = prep.feature_names.length;
+    const xTr = transform(prep, cols, split.train), xVa = transform(prep, cols, split.val), xTe = transform(prep, cols, split.test);
+    const K = task === "multiclass" ? classes.length : 1, outF = K;
+    const data = {xTr, yTr, xVa, yVa, F, K};
+    const baseCfg = {task, epochs, seed, batch_size: Math.min(64, Math.max(8, Math.floor(split.train.length / 10))), lr: 1e-3, weight_decay: 1e-2, warmup_frac: 0.05, grad_clip: 1.0, patience: 15, telemetry_every: 5};
+
+    // baseline: a linear model trained with the same machinery
+    const linear = E.compileGraph(E.mlpGraph(F, outF, [], {name: "linear"}));
+    const baseRun = await train(linear, data, {...baseCfg, lr: 1e-2, epochs: Math.min(epochs, 100), weight_decay: 1e-4}, null, shouldStop);
+    const baseLogits = baseRun.net.predict(xTe, yTe.length);
+    const base = {name: task === "regression" ? "linear regression" : "logistic regression", metrics: score(task, Array.from(yTe), baseLogits, K)};
+    emit({stage: "baseline", metrics: base.metrics, seconds: baseRun.seconds});
+
+    const recs = E.recommend(split.train.length, F, task, Math.max(classes.length, 1));
+    emit({stage: "recommend", options: recs.map(r => ({name: r.name, reason: r.reason}))});
+    const chosen = graph ? {name: "Your graph", graph, reason: "provided by you"} : recs[0];
+    const comp = E.compileGraph(chosen.graph, split.train.length);
+    if (!comp.ok) throw new Error("the graph does not compile: " + comp.diagnostics.filter(d => d.severity === "error").map(d => d.message).join("; "));
+    comp.diagnostics.filter(d => d.severity === "warning").forEach(d => warnings.push(d.message));
+    const cfg = {...baseCfg, lr: lr || findLR(comp, xTr, yTr, baseCfg, F, K).suggested};
+    emit({stage: "lr_finder", lr: cfg.lr});
+    emit({stage: "train", model: chosen.name, lr: cfg.lr});
+    const result = await train(comp, data, cfg, rec => emit({stage: "epoch", ...rec}), shouldStop);
+    const advice = advise(result.history), light = trafficLight(advice);
+    emit({stage: "advice", advice, light});
+
+    const logits = result.net.predict(xTe, yTe.length), yT = Array.from(yTe), metrics = score(task, yT, logits, K), primary = metricName(task);
+    const ci = bootstrapCI(task, yT, logits, K, primary, seed), comparison = compareSentence(task, metrics, base), explanations = [comparison], perClass = {};
+    if (task !== "regression") {
+      const P = toProbs(task, logits, K), pred = P.map(argmax);
+      explanations.push(confusionSentence(yT, pred, classes), calibrationSentence(ece(yT, P)));
+      classes.forEach((c, i) => {
+        const tp = pred.filter((p, j) => p === i && yT[j] === i).length, pp = pred.filter(p => p === i).length, sup = yT.filter(v => v === i).length;
+        perClass[c] = {precision: pp ? tp / pp : 0, recall: sup ? tp / sup : 0, support: sup};
+      });
+      if (metrics.accuracy > 0.99) { const m = "Your test accuracy is above 99%: that's suspicious. Check whether a column reveals the answer."; warnings.push(m); health.push(m); }
+    }
+    advice.forEach(a => warnings.push(`${a.title}: ${a.evidence}`));
+
+    // permutation importance per source column: increase in test loss when that column is shuffled
+    const r = rng(seed + 5), lossFn = makeLoss(task, Array.from(yTr), K), baseLoss = lossFn(logits, yTe)[0], imp = {};
+    feats.forEach(c => {
+      let drop = 0;
+      for (let rep = 0; rep < 3; rep++) {
+        const shuffled = {...cols, [c]: cols[c].slice()}, perm = shuffle(split.test.slice(), r);
+        split.test.forEach((i, j) => shuffled[c][i] = cols[c][perm[j]]);
+        drop += lossFn(result.net.predict(transform(prep, shuffled, split.test), yT.length), yTe)[0] - baseLoss;
+      }
+      imp[c] = Math.max(0, drop / 3);
+    });
+    const tot = Object.values(imp).reduce((a, b) => a + b, 0);
+    const top = Object.fromEntries(Object.entries(imp).map(([k, v]) => [k, tot ? v / tot : 1 / feats.length]).sort((a, b) => b[1] - a[1]));
+
+    const excluded = Object.values(roles).filter(x => ["id", "constant", "text", "date"].includes(x.role)).map(x => ({name: x.name, reason: x.reason}));
+    const hash = await E.contentHash(comp.graph), source = await E.generateSource(comp.graph, comp.shapes);
+    const card = modelCard({
+      name: chosen.graph.name, target, task, n_rows: prof.n_rows, n_features: F, fingerprint: prof.fingerprint, split_method: split.method, seed,
+      n_train: split.train.length, n_val: split.val.length, n_test: split.test.length, class_balance: prof.class_balance, excluded, graph_hash: hash,
+      params: comp.cost.params, device: result.device, epochs_run: result.history.length, stopped_reason: result.stopped_reason, lr: cfg.lr,
+      metrics, primary, ci, per_class: perClass, comparison, explanations, top_features: top, warnings: [...new Set(warnings)],
+    });
+    const prepOut = {...prep, task, classes, target_mean: tMean, target_std: tStd, target};
+    const files = {
+      "MODEL_CARD.md": {text: card, type: "text/markdown"},
+      "model.py": {text: source, type: "text/x-python"},
+      "weights.json": {text: JSON.stringify(result.net.stateDict()), type: "application/json"},
+      "preprocessing.json": {text: JSON.stringify(prepOut, null, 1), type: "application/json"},
+      "predict.py": {text: PREDICT_PY, type: "text/x-python"},
+      "graph.nfproj": {text: JSON.stringify({format: "nfproj", version: 1, graph: comp.graph}, null, 2), type: "application/json"},
+      "history.json": {text: JSON.stringify(result.history), type: "application/json"},
+      "metrics.json": {text: JSON.stringify({test: metrics, baseline: base.metrics, ci}, null, 2), type: "application/json"},
+    };
+    emit({stage: "done", test: metrics, comparison});
+    const out = {
+      summary: `Task: ${task} | rows: ${fmtInt(prof.n_rows)} | target: ${target}\n${comparison}`,
+      test: metrics, baseline: base.metrics, baseline_name: base.name, comparison, light, advice, top_features: top, health,
+      graph: comp.graph, history: result.history, config: cfg, params: comp.cost.params, ci, files,
+      test_logits: Array.from(logits), test_rows: split.test, fingerprint: prof.fingerprint,
+    };
+    return out;
+  }
+
+  const api = {parseCSV, profileTable, publicProfile, detectRoles, healthCheck, runGuided, score, Network, advise, trafficLight, rng};
+  root.NFTrain = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+</script>
+<script>
+/* Serves the Studio's /api/* calls from the in-browser engine when the page runs without a server
+ * (window.NF_STATIC, e.g. GitHub Pages). Same request/response shapes as neuroforge/server/app.py. */
+(function (root) {
+  "use strict";
+  if (!root.NF_STATIC) return;
+  const E = root.NFEngine, T = root.NFTrain;
+  E.init(root.NF_DATA);
+  const datasets = {}, runs = {};
+  let counter = 0;
+  const id = () => (Date.now().toString(36) + (counter++).toString(36)).slice(-8);
+  const notFound = msg => { const e = new Error(msg); e.status = 404; throw e; };
+  const STORE = "neuroforge.runs.v1";
+  try { Object.assign(runs, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (e) { /* storage unavailable */ }
+  function persist() {
+    try {
+      const slim = {};
+      Object.entries(runs).forEach(([k, r]) => { if (r.status !== "running") slim[k] = {...r, events: [], result: r.result && {...r.result, files: r.result.files, test_logits: undefined, test_rows: undefined}}; });
+      localStorage.setItem(STORE, JSON.stringify(slim));
+    } catch (e) { /* quota or disabled storage: runs stay in memory */ }
+  }
+
+  async function handle(path, body) {
+    const url = new URL(path, "http://x"), p = url.pathname, q = url.searchParams;
+    if (p === "/api/health") return {status: "ok", version: "2.0.0", mode: "browser"};
+    if (p === "/api/ops") return root.NF_DATA.ops;
+    if (p === "/api/examples") return Object.keys(root.NF_DATA.examples).sort();
+    if (p.startsWith("/api/examples/")) return root.NF_DATA.examples[decodeURIComponent(p.slice(14))] || notFound("unknown example");
+    if (p.startsWith("/api/explain/")) {
+      const op = E.DATA.opsByName[decodeURIComponent(p.slice(13))] || notFound("unknown op");
+      return {op: op.name, summary: op.description, explanation: op.explain, category: op.category};
+    }
+    if (p === "/api/compile") return E.compileGraph(body.graph, body.n_rows);
+    if (p === "/api/fix") { const g = E.applyFix(E.normalizeGraph(body.graph), body.fix); return {graph: g, result: E.compileGraph(g)}; }
+    if (p === "/api/codegen") {
+      const r = E.compileGraph(body.graph, body.n_rows);
+      if (!r.ok) return {ok: false, source: null, diagnostics: r.diagnostics.filter(d => d.severity === "error").map(d => d.rendered)};
+      return {ok: true, source: await E.generateSource(r.graph, r.shapes)};
+    }
+    if (p === "/api/export") {
+      const r = E.compileGraph(body.graph);
+      if (!r.ok) { const e = new Error("graph does not compile: " + r.diagnostics.filter(d => d.severity === "error").map(d => d.message).join("; ")); e.status = 422; throw e; }
+      const src = await E.generateSource(r.graph, r.shapes);
+      download((r.graph.name || "model") + ".py", src, "text/x-python");
+      return {browser: true, files: {py: "downloaded"}, errors: {}, equivalence: {ok: null, summary: "Downloaded model.py. ONNX/.pt2/.safetensors export and the equivalence check need the Python app (neuroforge export)."}};
+    }
+    if (p === "/api/copilot") {
+      const log = [];
+      let attempts = 0;
+      const g = E.ruleBasedCopilot(body.prompt || "");
+      attempts++;
+      const r = E.compileGraph(g, body.n_rows);
+      log.push(`attempt 1: offline rule-based copilot (the Claude copilot needs the Python app with ANTHROPIC_API_KEY)`);
+      return {ok: r.ok, attempts, log, diagnostics: r.diagnostics.map(d => d.rendered), graph: r.ok ? r.graph : undefined, compile: r};
+    }
+    if (p === "/api/datasets") {
+      const table = T.parseCSV(body.text), did = id();
+      datasets[did] = {table, name: body.filename};
+      const target = q.get("target");
+      const prof = T.profileTable(table, target && table.columns.includes(target) ? target : null);
+      const roles = prof.target ? T.detectRoles(prof) : {};
+      return {dataset_id: did, profile: T.publicProfile(prof), roles, health: prof.target ? T.healthCheck(prof, roles) : []};
+    }
+    if (p === "/api/runs" && body) {
+      const ds = datasets[body.dataset_id] || notFound("unknown dataset_id"), rid = id();
+      const run = runs[rid] = {id: rid, name: ds.name, status: "running", created: Date.now() / 1000, events: [], listeners: [], cancel: false, result: null, error: null};
+      const push = ev => { run.events.push(ev); run.listeners.forEach(l => l(ev)); };
+      setTimeout(async () => {
+        try {
+          const res = await T.runGuided({table: ds.table, target: body.target, epochs: body.epochs || 60, seed: body.seed || 0, lr: body.lr || null,
+            graph: body.graph || null, onEvent: push, shouldStop: () => run.cancel});
+          run.result = res; run.status = run.cancel ? "cancelled" : "done";
+          run.name = res.graph.name; run.ir_hash = await E.contentHash(res.graph); run.metrics = {test: res.test, baseline: res.baseline};
+        } catch (err) {
+          run.status = "failed"; run.error = String(err.message || err);
+          push({stage: "error", message: run.error});
+        }
+        push({stage: "finished", status: run.status});
+        persist();
+      }, 0);
+      return {run_id: rid};
+    }
+    if (p === "/api/runs") return Object.values(runs).sort((a, b) => b.created - a.created).map(r => ({id: r.id, name: r.name, created: r.created, status: r.status, ir_hash: r.ir_hash || "", seed: 0, git_commit: null, metrics: r.metrics || {}}));
+    if (p === "/api/runs/compare") {
+      const a = runs[q.get("a")], b = runs[q.get("b")];
+      if (!a || !b || !a.result || !b.result) notFound("both runs must be finished");
+      const cfgDiff = {};
+      new Set([...Object.keys(a.result.config), ...Object.keys(b.result.config)]).forEach(k => { if (a.result.config[k] !== b.result.config[k]) cfgDiff[k] = [a.result.config[k], b.result.config[k]]; });
+      return {graph_diff: E.diffGraphs(a.result.graph, b.result.graph), config_diff: cfgDiff, metrics: {a: a.metrics, b: b.metrics},
+        curves: {a: a.result.history.map(h => h.val_loss), b: b.result.history.map(h => h.val_loss)}};
+    }
+    let m = p.match(/^\/api\/runs\/([^/]+)\/cancel$/);
+    if (m) { (runs[m[1]] || notFound("unknown run")).cancel = true; return {status: "cancelling"}; }
+    m = p.match(/^\/api\/runs\/([^/]+)$/);
+    if (m) { const r = runs[m[1]] || notFound("unknown run"); return {run_id: r.id, status: r.status, result: r.result, error: r.error, n_events: r.events.length}; }
+    notFound("not available in the browser demo: " + p);
+  }
+
+  function download(name, text, type) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], {type: type || "text/plain"}));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  root.NFBrowser = {
+    handle,
+    subscribe(runId, onEvent) {  // replaces the WebSocket: replays past events, then streams new ones
+      const run = runs[runId] || notFound("unknown run");
+      run.events.forEach(onEvent);
+      if (run.status === "running") run.listeners.push(onEvent);
+    },
+    fileUrl(runId, name) {
+      const f = runs[runId] && runs[runId].result && runs[runId].result.files[name];
+      return f ? URL.createObjectURL(new Blob([f.text], {type: f.type})) : null;
+    },
+    download,
+  };
+})(typeof globalThis !== "undefined" ? globalThis : this);
+</script>
+<script>
+/* NeuroForge Studio: dependency-free canvas + guided wizard.
+ * Talks to the FastAPI backend, or to the in-browser engine when window.NF_STATIC is set (browser_backend.js). */
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const STATIC = !!window.NF_STATIC;
+const api = async (path, body, method) => {
+  if (STATIC) return window.NFBrowser.handle(path, body);
+  const r = await fetch(path, body === undefined ? {} : {method: method || "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(body)});
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+};
+const el = (tag, attrs = {}, parent, text) => {
+  const e = document.createElementNS(tag === "div" || tag === "button" ? "http://www.w3.org/1999/xhtml" : NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const html = (tag, attrs = {}, parent, text) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+};
+
+// ---------------------------------------------------------------- state
+const state = {
+  graph: {ir_version: 2, name: "model", inputs: [], outputs: [], nodes: [], edges: [], meta: {}},
+  ops: {}, selected: null, selectedEdge: null, armed: null, result: null,
+};
+const NODE_W = 150, NODE_H = 46;
+
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t === b));
+  document.querySelectorAll(".tabpane").forEach(p => p.hidden = p.id !== "tab-" + b.dataset.tab);
+  if (b.dataset.tab === "studio") setTimeout(fitView, 0);
+  if (b.dataset.tab === "runs") loadRuns();
+});
+
+// ---------------------------------------------------------------- graph helpers
+const nodeById = id => state.graph.nodes.find(n => n.id === id);
+const incoming = id => state.graph.edges.filter(e => e.dst.node === id).sort((a, b) => a.dst.port - b.dst.port);
+function nextId(base) {
+  const b = base.toLowerCase().replace(/[^a-z0-9]/g, "");
+  let i = 1; while (nodeById(b + i)) i++; return b + i;
+}
+function defaults(spec) {
+  const out = {}, props = (spec.schema.properties || {});
+  for (const [k, v] of Object.entries(props)) {
+    if ("default" in v) out[k] = v.default;
+    else if (v.type === "integer") out[k] = k.includes("shape") ? 1 : 8;
+    else if (v.type === "array") out[k] = [8];
+  }
+  return out;
+}
+function addNode(op, x, y) {
+  const spec = state.ops[op];
+  const n = {id: nextId(op === "Input" ? "x" : op), op, params: defaults(spec), ui_position: [x ?? 60 + state.graph.nodes.length * 20, y ?? 60 + state.graph.nodes.length * 60]};
+  state.graph.nodes.push(n);
+  if (op === "Input") state.graph.inputs.push(n.id);
+  state.selected = n.id; changed();
+}
+function removeNode(id) {
+  const g = state.graph;
+  g.nodes = g.nodes.filter(n => n.id !== id);
+  g.edges = g.edges.filter(e => e.src.node !== id && e.dst.node !== id);
+  g.inputs = g.inputs.filter(i => i !== id); g.outputs = g.outputs.filter(o => o !== id);
+  state.selected = null; changed();
+}
+function connect(src, dst, port) {
+  if (src === dst) return;
+  const used = new Set(incoming(dst).map(e => e.dst.port));
+  let p = port; if (p === undefined) { p = 0; while (used.has(p)) p++; }
+  state.graph.edges = state.graph.edges.filter(e => !(e.dst.node === dst && e.dst.port === p));
+  state.graph.edges.push({src: {node: src, port: 0}, dst: {node: dst, port: p}});
+  changed();
+}
+function autoOutputs() {  // sinks are outputs
+  const g = state.graph, srcs = new Set(g.edges.map(e => e.src.node));
+  g.outputs = g.nodes.filter(n => !srcs.has(n.id) && n.op !== "Input").map(n => n.id);
+}
+
+// ---------------------------------------------------------------- compile loop
+let timer = null;
+function changed() { autoOutputs(); render(); clearTimeout(timer); timer = setTimeout(compile, 150); }
+async function compile() {
+  const pill = $("#compile-status");
+  try {
+    const r = await api("/api/compile", {graph: state.graph});
+    state.result = r;
+    pill.textContent = r.ok ? `ok · ${r.timings_ms.total.toFixed(1)} ms · ${r.cost.params.toLocaleString()} params` : `${r.diagnostics.filter(d => d.severity === "error").length} error(s)`;
+    pill.className = "pill " + (r.ok ? "ok" : "bad");
+    if (r.ok) { const c = await api("/api/codegen", {graph: state.graph}); $("#code").textContent = c.source || "–"; }
+    else $("#code").textContent = "– fix the errors to see code –";
+  } catch (e) { pill.textContent = e.message; pill.className = "pill bad"; }
+  renderDiagnostics(); renderCost(); render();
+}
+
+// ---------------------------------------------------------------- rendering
+const svg = $("#canvas");
+function portY(i, n) { return NODE_H / (n + 1) * (i + 1); }
+function inPorts(n) {
+  const spec = state.ops[n.op]; if (!spec) return 1;
+  if (spec.max_inputs === 0) return 0;
+  if (spec.max_inputs === null) return Math.max(2, incoming(n.id).length + 1);
+  return spec.max_inputs;
+}
+function render() {
+  svg.innerHTML = "";
+  const root = el("g", {transform: `translate(${view.x},${view.y}) scale(${view.k})`}, svg);
+  const g = state.graph, errNodes = new Set(), warnNodes = new Set();
+  (state.result?.diagnostics || []).forEach(d => d.nodes.forEach(n => (d.severity === "error" ? errNodes : warnNodes).add(n)));
+  const shapes = state.result?.shapes || {};
+  // edges
+  g.edges.forEach((e, i) => {
+    const a = nodeById(e.src.node), b = nodeById(e.dst.node); if (!a || !b) return;
+    const [ax, ay] = a.ui_position || [0, 0], [bx, by] = b.ui_position || [0, 0];
+    const x1 = ax + NODE_W, y1 = ay + NODE_H / 2, x2 = bx, y2 = by + portY(e.dst.port, inPorts(b));
+    const path = el("path", {d: `M${x1},${y1} C${x1 + 60},${y1} ${x2 - 60},${y2} ${x2},${y2}`, class: "edge" + (state.selectedEdge === i ? " sel" : "") + (errNodes.has(b.id) ? " bad" : ""), "pointer-events": "stroke"}, root);
+    path.style.cursor = "pointer"; path.onclick = ev => { ev.stopPropagation(); state.selectedEdge = i; state.selected = null; render(); };
+    const s = shapes[a.id]; if (s) el("title", {}, path, `${a.id} → ${b.id}: [${s.join(", ")}]`);
+  });
+  // nodes
+  g.nodes.forEach(n => {
+    n.ui_position = n.ui_position || [40, 40];
+    const [x, y] = n.ui_position;
+    const grp = el("g", {class: "node" + (state.selected === n.id ? " sel" : "") + (errNodes.has(n.id) ? " err" : warnNodes.has(n.id) ? " warn" : ""), transform: `translate(${x},${y})`}, root);
+    el("rect", {width: NODE_W, height: NODE_H}, grp);
+    el("text", {x: 10, y: 19}, grp, n.id);
+    el("text", {x: 10, y: 34, class: "op"}, grp, n.op + paramSummary(n));
+    if (shapes[n.id]) el("text", {x: NODE_W - 6, y: 12, class: "shape", "text-anchor": "end"}, grp, "[" + shapes[n.id].slice(1).join(",") + "]");
+    const nin = inPorts(n);
+    for (let i = 0; i < nin; i++) {
+      const p = el("circle", {cx: 0, cy: portY(i, nin), r: 5, class: "port" + (state.armed ? " armed" : "")}, grp);
+      p.onclick = ev => { ev.stopPropagation(); if (state.armed) { connect(state.armed, n.id, i); state.armed = null; } };
+    }
+    const out = el("circle", {cx: NODE_W, cy: NODE_H / 2, r: 5, class: "port" + (state.armed === n.id ? " armed" : "")}, grp);
+    out.onclick = ev => { ev.stopPropagation(); state.armed = state.armed === n.id ? null : n.id; render(); };
+    grp.onmousedown = ev => startDrag(ev, n);
+  });
+  renderInspector();
+}
+function paramSummary(n) {
+  const v = Object.entries(n.params || {}).filter(([k]) => k !== "shape").map(([k, v]) => `${k}=${v}`).join(",");
+  return v ? " · " + v.slice(0, 18) : "";
+}
+// ---- view: pan (drag the background), zoom (wheel), fit
+const view = {x: 0, y: 0, k: 1};
+const toWorld = ev => { const r = svg.getBoundingClientRect(); return [(ev.clientX - r.left - view.x) / view.k, (ev.clientY - r.top - view.y) / view.k]; };
+function fitView() {
+  const ns = state.graph.nodes.filter(n => n.ui_position); if (!ns.length) return;
+  const r = svg.getBoundingClientRect(); if (!r.width) return;
+  const xs = ns.map(n => n.ui_position[0]), ys = ns.map(n => n.ui_position[1]);
+  const x0 = Math.min(...xs) - 30, y0 = Math.min(...ys) - 40, x1 = Math.max(...xs) + NODE_W + 30, y1 = Math.max(...ys) + NODE_H + 30;
+  view.k = Math.min(1.2, Math.max(0.25, Math.min(r.width / (x1 - x0), r.height / (y1 - y0))));
+  view.x = (r.width - (x1 - x0) * view.k) / 2 - x0 * view.k; view.y = Math.max(10, (r.height - (y1 - y0) * view.k) / 2) - y0 * view.k;
+  render();
+}
+let drag = null, pan = null;
+function startDrag(ev, n) {
+  if (ev.target.classList.contains("port")) return;
+  ev.stopPropagation();
+  state.selected = n.id; state.selectedEdge = null;
+  const [wx, wy] = toWorld(ev);
+  drag = {n, dx: wx - n.ui_position[0], dy: wy - n.ui_position[1]};
+  render();
+}
+svg.addEventListener("mousedown", ev => { if (!drag) pan = {sx: ev.clientX, sy: ev.clientY, x: view.x, y: view.y, moved: false}; });
+window.addEventListener("mousemove", ev => {
+  if (drag) { const [wx, wy] = toWorld(ev); drag.n.ui_position = [wx - drag.dx, wy - drag.dy]; render(); }
+  else if (pan) { const dx = ev.clientX - pan.sx, dy = ev.clientY - pan.sy; if (Math.abs(dx) + Math.abs(dy) > 3) pan.moved = true; view.x = pan.x + dx; view.y = pan.y + dy; if (pan.moved) render(); }
+});
+window.addEventListener("mouseup", () => { drag = null; setTimeout(() => { pan = null; }, 0); });
+svg.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const r = svg.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top, k = Math.min(2.5, Math.max(0.2, view.k * Math.exp(-ev.deltaY * 0.0015)));
+  view.x = mx - (mx - view.x) * k / view.k; view.y = my - (my - view.y) * k / view.k; view.k = k; render();
+}, {passive: false});
+svg.onclick = () => { if (pan && pan.moved) return; state.selected = null; state.selectedEdge = null; state.armed = null; render(); };
+$("#btn-fit").onclick = fitView;
+window.addEventListener("keydown", ev => {
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  if (ev.key === "Delete" || ev.key === "Backspace") {
+    if (state.selected) removeNode(state.selected);
+    else if (state.selectedEdge !== null) { state.graph.edges.splice(state.selectedEdge, 1); state.selectedEdge = null; changed(); }
+  }
+});
+
+function renderInspector() {
+  const body = $("#inspect-body"); body.innerHTML = "";
+  const n = nodeById(state.selected);
+  if (!n) { body.textContent = "Select a block."; return; }
+  const spec = state.ops[n.op];
+  html("div", {}, body, spec.description);
+  const idRow = html("div", {class: "field"}, body); html("label", {}, idRow, "id");
+  const idIn = html("input", {value: n.id}, idRow);
+  idIn.onchange = () => renameNode(n, idIn.value.trim());
+  for (const [k, v] of Object.entries(spec.schema.properties || {})) {
+    const row = html("div", {class: "field"}, body); html("label", {}, row, k);
+    const cur = n.params[k];
+    let inp;
+    if (v.type === "boolean") { inp = html("input", {type: "checkbox"}, row); inp.checked = !!cur; inp.onchange = () => setParam(n, k, inp.checked); }
+    else { inp = html("input", {value: Array.isArray(cur) ? cur.join(",") : (cur ?? "")}, row);
+      inp.onchange = () => setParam(n, k, v.type === "array" ? inp.value.split(",").map(Number) : (v.type === "integer" || v.type === "number" || (v.anyOf && inp.value !== "")) ? Number(inp.value) : inp.value); }
+  }
+  const learn = html("button", {}, body, "What is this?");
+  const card = html("div", {class: "muted explain"}, body);
+  learn.onclick = async () => { const e = await api("/api/explain/" + n.op); card.textContent = e.explanation; };
+  const del = html("button", {}, body, "Delete block"); del.onclick = () => removeNode(n.id);
+}
+function setParam(n, k, v) { n.params[k] = v; changed(); }
+function renameNode(n, name) {
+  if (!name || nodeById(name) || (window.NFEngine && !window.NFEngine.isValidNodeId(name))) return render();
+  const old = n.id; n.id = name;
+  state.graph.edges.forEach(e => { if (e.src.node === old) e.src.node = name; if (e.dst.node === old) e.dst.node = name; });
+  state.graph.inputs = state.graph.inputs.map(i => i === old ? name : i);
+  state.selected = name; changed();
+}
+
+function renderDiagnostics() {
+  const box = $("#diags"); box.innerHTML = "";
+  const ds = state.result?.diagnostics || [];
+  if (!ds.length) { box.textContent = "No diagnostics."; return; }
+  ds.forEach(d => {
+    const div = html("div", {class: "diag " + d.severity}, box);
+    html("code", {}, div, `${d.severity}[${d.code}]`); div.append(" " + d.message);
+    d.notes.forEach(nt => html("div", {class: "muted"}, div, "├─ " + nt));
+    if (d.help) html("div", {class: "muted"}, div, "= help: " + d.help);
+    if (d.fix) {
+      html("pre", {}, div, d.fix.ops.map(o => describeOp(o)).join("\n"));
+      const b = html("button", {}, div, "Apply fix: " + d.fix.description);
+      b.onclick = async () => { const r = await api("/api/fix", {graph: state.graph, fix: d.fix}); state.graph = r.graph; layoutNew(); changed(); };
+    }
+    div.onclick = () => { if (d.nodes[0] && nodeById(d.nodes[0])) { state.selected = d.nodes[0]; render(); } };
+  });
+}
+function describeOp(o) {
+  if (o.kind === "add_node") return `+ node ${o.node.id} = ${o.node.op}(${Object.entries(o.node.params).map(([k, v]) => k + "=" + v).join(", ")})`;
+  if (o.kind === "add_edge") return `+ edge ${o.edge.src.node} -> ${o.edge.dst.node}:${o.edge.dst.port}`;
+  if (o.kind === "remove_edge") return `- edge ${o.edge.src.node} -> ${o.edge.dst.node}:${o.edge.dst.port}`;
+  return o.kind;
+}
+function renderCost() {
+  const c = state.result?.cost; if (!c) return;
+  $("#cost").textContent = `${c.params.toLocaleString()} params · ${(c.flops / 1e6).toFixed(2)} MFLOPs/sample · ${(c.activation_bytes / 1024).toFixed(1)} KiB activations/sample`;
+}
+
+// place nodes that have no position (e.g. after a fix or a copilot graph) left-to-right by depth
+function layoutNew() {
+  const g = state.graph, depth = {};
+  const visit = id => { if (depth[id] !== undefined) return depth[id]; const inc = incoming(id); return depth[id] = inc.length ? 1 + Math.max(...inc.map(e => visit(e.src.node))) : 0; };
+  const cols = {};
+  g.nodes.forEach(n => { const d = visit(n.id); (cols[d] = cols[d] || []).push(n); });
+  // wrap long graphs into bands of at most PER_BAND columns so they stay readable when fitted
+  const depths = Object.keys(cols).map(Number), PER_BAND = 6;
+  let bandTop = 40;
+  for (let band = 0; band * PER_BAND <= Math.max(...depths, 0); band++) {
+    const ds = depths.filter(d => Math.floor(d / PER_BAND) === band);
+    const tallest = Math.max(1, ...ds.map(d => cols[d].length));
+    ds.forEach(d => cols[d].forEach((n, i) => { if (!n.ui_position) n.ui_position = [30 + (d % PER_BAND) * 200, bandTop + i * 80]; }));
+    bandTop += tallest * 80 + 50;
+  }
+}
+
+// ---------------------------------------------------------------- palette, examples, project IO
+async function init() {
+  if (STATIC) {
+    $("#mode-banner").hidden = false;
+    const m = location.hostname.match(/^([^.]+)\.github\.io$/), repo = location.pathname.split("/").filter(Boolean)[0];
+    $("#repo-link").href = m && repo ? `https://github.com/${m[1]}/${repo}` : "https://github.com/";
+  }
+  const ops = await api("/api/ops"); ops.forEach(o => state.ops[o.name] = o);
+  const list = $("#palette-list"); let cat = null;
+  ops.forEach(o => {
+    if (o.category !== cat) { cat = o.category; html("div", {class: "cat"}, list, cat); }
+    const b = html("button", {title: o.description}, list, o.name); b.onclick = () => addNode(o.name);
+  });
+  const ex = await api("/api/examples");
+  const exl = $("#example-list");
+  ex.forEach(name => { const b = html("button", {}, exl, name); b.onclick = async () => { loadGraph(await api("/api/examples/" + name)); }; });
+  if (ex.length) loadGraph(await api("/api/examples/" + ex[0])); else compile();
+}
+function loadGraph(proj) {
+  state.graph = JSON.parse(JSON.stringify(proj.graph || proj)); layoutNew(); state.selected = null; changed(); fitView();
+}
+$("#btn-import").onclick = () => $("#file-import").click();
+$("#file-import").onchange = async ev => { const f = ev.target.files[0]; if (f) loadGraph(JSON.parse(await f.text())); };
+$("#btn-save").onclick = () => {
+  const blob = new Blob([JSON.stringify({format: "nfproj", version: 1, graph: state.graph}, null, 2)], {type: "application/json"});
+  const a = html("a", {href: URL.createObjectURL(blob), download: (state.graph.name || "model") + ".nfproj"}); a.click();
+};
+$("#btn-copilot").onclick = async () => {
+  const log = $("#copilot-log"); log.textContent = "thinking…";
+  try {
+    const r = await api("/api/copilot", {prompt: $("#copilot-input").value, graph: state.graph.nodes.length ? state.graph : null});
+    log.textContent = r.ok ? `compiled after ${r.attempts} attempt(s)` : "no valid graph: " + r.diagnostics.join(" | ");
+    if (r.ok) { state.graph = r.graph; state.graph.nodes.forEach(n => n.ui_position = null); layoutNew(); changed(); fitView(); }
+  } catch (e) { log.textContent = e.message; }
+};
+$("#btn-export").onclick = async () => {
+  const out = $("#export-out"); out.textContent = "exporting…";
+  try { const r = await api("/api/export", {graph: state.graph}); out.textContent = r.browser ? r.equivalence.summary : r.equivalence.summary + " · " + Object.keys(r.files).join(", "); }
+  catch (e) { out.textContent = e.message; }
+};
+
+// ---------------------------------------------------------------- guided mode
+let dataset = null, source = null, ws = null, runId = null;
+$("#csv-file").onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  source = {name: f.name, file: f};
+  await uploadCsv(null);
+};
+const sampleSel = $("#sample");
+if (window.NFSamples) {
+  window.NFSamples.list.forEach(s => html("option", {value: s.id}, sampleSel, s.name));
+  sampleSel.onchange = async () => {
+    const s = window.NFSamples.list.find(x => x.id === sampleSel.value); if (!s) return;
+    const text = s.make();
+    source = {name: s.id + ".csv", text};
+    $("#csv-file").value = "";
+    await uploadCsv(null, s.target);
+  };
+} else sampleSel.hidden = true;
+async function uploadCsv(target, preferred) {
+  const q = new URLSearchParams({filename: source.name}); if (target) q.set("target", target);
+  try {
+    if (STATIC) dataset = await api("/api/datasets?" + q, {filename: source.name, text: source.text ?? await source.file.text()});
+    else {
+      const payload = source.text !== undefined ? new TextEncoder().encode(source.text) : await source.file.arrayBuffer();
+      const r = await fetch("/api/datasets?" + q, {method: "POST", body: payload});
+      if (!r.ok) throw new Error((await r.json()).detail);
+      dataset = await r.json();
+    }
+  } catch (e) { $("#profile").textContent = "Could not read the file: " + e.message; return; }
+  const p = dataset.profile;
+  $("#profile").innerHTML = ""; html("div", {class: "muted"}, $("#profile"), `${p.n_rows.toLocaleString()} rows × ${p.n_cols} columns · ${p.duplicate_rows} duplicate rows`);
+  const sel = $("#target");
+  if (!target) {
+    sel.innerHTML = ""; p.columns.forEach(c => html("option", {value: c.name}, sel, c.name));
+    sel.value = preferred && p.columns.some(c => c.name === preferred) ? preferred : p.columns[p.columns.length - 1].name;
+    sel.onchange = () => uploadCsv(sel.value);
+    return uploadCsv(sel.value);
+  }
+  showHealth(p.task, dataset.health, dataset.roles);
+  $("#btn-train").disabled = false;
+}
+function showHealth(task, messages, roles) {
+  const h = $("#health"); h.innerHTML = "";
+  if (task) html("div", {class: "muted"}, h, `Detected task: ${task}`);
+  if (roles) {
+    const used = Object.values(roles).filter(r => ["numeric", "categorical", "boolean"].includes(r.role)).map(r => r.name);
+    html("div", {class: "muted"}, h, `Features used (${used.length}): ${used.join(", ")}`);
+  }
+  messages.forEach(m => html("div", {class: "msg"}, h, m));
+}
+function trainingDone() { $("#btn-train").disabled = false; $("#btn-cancel").disabled = true; }
+$("#btn-train").onclick = async () => {
+  const lr = $("#lr").value === "auto" ? null : +$("#lr").value;
+  $("#result").innerHTML = ""; $("#btn-train").disabled = true; $("#stage").textContent = "starting…";
+  const r = await api("/api/runs", {dataset_id: dataset.dataset_id, target: $("#target").value, epochs: +$("#epochs").value, lr});
+  runId = r.run_id; $("#btn-train").disabled = true; $("#btn-cancel").disabled = false;
+  $("#result").innerHTML = ""; hist = []; drawCharts();
+  const l = $("#light"); l.className = "light"; l.textContent = "training…";
+  if (STATIC) { window.NFBrowser.subscribe(runId, onEvent); return; }
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}/ws/runs/${runId}`);
+  ws.onmessage = m => onEvent(JSON.parse(m.data));
+  ws.onclose = trainingDone;
+};
+$("#btn-cancel").onclick = () => runId && api(`/api/runs/${runId}/cancel`, {});
+let hist = [];
+function onEvent(e) {
+  if (e.stage === "epoch") { hist.push(e); drawCharts(); $("#stage").textContent = `epoch ${e.epoch + 1} · val ${e.metric_name} ${e.val_metric?.toFixed(3)}`; }
+  else if (e.stage === "advice") { const l = $("#light"); l.className = "light " + e.light.light; l.textContent = e.light.label + " — " + e.light.why; }
+  else if (e.stage === "leakage") showHealth(dataset.profile.task, e.messages, dataset.roles);
+  else if (e.stage === "baseline") $("#stage").textContent = "baseline: " + Object.entries(e.metrics).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(" · ");
+  else if (e.stage === "error") $("#stage").textContent = "error: " + e.message;
+  else if (e.stage === "finished") { if (STATIC) trainingDone(); finish(); }
+  else if (e.stage !== "done") $("#stage").textContent = e.stage + (e.model ? ": " + e.model : "") + (e.lr ? ` (lr ${e.lr.toExponential(1)})` : "");
+}
+async function finish() {
+  const r = await api("/api/runs/" + runId); const res = r.result; if (!res) { if (r.error) $("#stage").textContent = "error: " + r.error; return; }
+  $("#stage").textContent = `finished: ${res.history ? res.history.length + " epochs" : ""}`;
+  const box = $("#result"); box.innerHTML = "";
+  html("p", {class: "verdict"}, box, res.comparison);
+  html("div", {class: "muted"}, box, "Test: " + Object.entries(res.test).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(" · ") +
+    (res.ci ? ` (95% CI ${res.ci[0].toFixed(3)}–${res.ci[1].toFixed(3)})` : ""));
+  html("h3", {}, box, STATIC ? "Most influential columns (permutation importance)" : "Most influential columns");
+  Object.entries(res.top_features).slice(0, 6).forEach(([k, v]) => { const row = html("div", {class: "imp"}, box); html("span", {}, row, `${k} ${(v * 100).toFixed(1)}%`); html("div", {class: "bar", style: `width:${Math.max(2, v * 240)}px`}, row); });
+  res.advice.forEach(a => html("div", {class: "msg"}, box, `${a.title}. ${a.evidence} ${a.suggestion}`));
+  html("h3", {}, box, "Download");
+  const links = html("p", {class: "links"}, box);
+  const files = STATIC
+    ? [["MODEL_CARD.md", "Model card"], ["model.py", "PyTorch model.py"], ["weights.json", "Trained weights"], ["preprocessing.json", "Preprocessing"], ["predict.py", "predict.py"], ["graph.nfproj", "Graph (.nfproj)"]]
+    : [["MODEL_CARD.md", "Model card"], ["model/model.onnx", "ONNX"], ["model/model.py", "PyTorch .py"], ["graph.json", "Graph"]];
+  files.forEach(([f, label]) => {
+    const href = STATIC ? window.NFBrowser.fileUrl(runId, f) : `/api/runs/${runId}/files/${f}`;
+    html("a", {href, download: STATIC ? f : "", class: "dl"}, links, label);
+  });
+  if (STATIC) {  // some embedded viewers block downloads: offer copy as well
+    const copyRow = html("p", {class: "links muted"}, box, "Copy: ");
+    files.forEach(([f]) => {
+      const b = html("button", {class: "copy"}, copyRow, f);
+      b.onclick = async () => {
+        try { await navigator.clipboard.writeText(res.files[f].text); b.textContent = f + " ✓"; }
+        catch (e) { b.textContent = f + " (copy blocked)"; }
+      };
+    });
+  }
+  if (STATIC) {
+    const open = html("button", {}, box, "Open this model in the Studio");
+    open.onclick = () => { loadGraph(res.graph); document.querySelector('.tab[data-tab="studio"]').click(); };
+  }
+}
+function drawCharts() {
+  const chart = $("#loss-chart"); chart.innerHTML = "";
+  if (hist.length) {
+    const all = hist.flatMap(h => [h.train_loss, h.val_loss]).filter(Number.isFinite), hi = Math.max(...all), lo = Math.min(...all);
+    const line = (key, color) => { const pts = hist.map((h, i) => `${10 + i * 380 / Math.max(hist.length - 1, 1)},${150 - (h[key] - lo) / (hi - lo || 1) * 135}`).join(" "); el("polyline", {points: pts, fill: "none", stroke: color, "stroke-width": 2}, chart); };
+    line("train_loss", "#6ea8ff"); line("val_loss", "#f0b429");
+    el("text", {x: 12, y: 12, fill: "#8b97a8", "font-size": 7}, chart, "train (blue) · validation (amber)");
+  }
+  const cv = $("#heat"), ctx = cv.getContext("2d"); ctx.clearRect(0, 0, cv.width, cv.height);
+  const layers = [...new Set(hist.flatMap(h => Object.entries(h.telemetry || {}).filter(([, r]) => "update_ratio" in r).map(([l]) => l)))];
+  const cw = cv.width / Math.max(hist.length, 1), ch = cv.height / Math.max(layers.length, 1);
+  hist.forEach((h, i) => layers.forEach((l, j) => {
+    const r = h.telemetry?.[l]?.update_ratio; if (r === undefined) return;
+    const t = Math.min(1, Math.max(0, (Math.log10(r + 1e-12) + 6) / 5));  // 1e-6..1e-1
+    ctx.fillStyle = `hsl(${220 - t * 190},70%,${25 + t * 30}%)`; ctx.fillRect(i * cw, j * ch, cw + 1, ch + 1);
+  }));
+  ctx.fillStyle = "#e6ebf2"; ctx.font = "10px sans-serif"; layers.forEach((l, j) => ctx.fillText(l, 3, j * ch + 11));
+}
+
+// ---------------------------------------------------------------- runs
+async function loadRuns() {
+  const rows = await api("/api/runs"), tb = $("#runs-table tbody"); tb.innerHTML = "";
+  rows.forEach(r => {
+    const tr = html("tr", {}, tb); const td = html("td", {}, tr); html("input", {type: "checkbox", value: r.id, style: "width:auto"}, td);
+    [r.id, r.name, r.status, r.ir_hash, Object.entries(r.metrics.test || {}).map(([k, v]) => `${k} ${(+v).toFixed(3)}`).join(" · ")].forEach(t => html("td", {}, tr, t));
+  });
+}
+$("#btn-refresh").onclick = loadRuns;
+$("#btn-compare").onclick = async () => {
+  const ids = [...document.querySelectorAll("#runs-table input:checked")].map(i => i.value);
+  if (ids.length !== 2) { $("#compare-out").textContent = "select exactly two runs"; return; }
+  $("#compare-out").textContent = JSON.stringify(await api(`/api/runs/compare?a=${ids[0]}&b=${ids[1]}`), null, 2);
+};
+
+init();
+</script>
+</body>
+</html>

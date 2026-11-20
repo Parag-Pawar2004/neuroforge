@@ -1,0 +1,123 @@
+"""Drives the real UI in Chrome (Playwright): the static GitHub Pages bundle and the FastAPI-served app.
+
+Skipped unless Playwright and a Chromium/Chrome are available. Set NF_CHROME to a browser binary to use it
+instead of Playwright's bundled Chromium.
+"""
+
+from __future__ import annotations
+
+import os
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+pw = pytest.importorskip("playwright.sync_api")
+pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with pw.sync_playwright() as p:
+        kw = {"args": ["--no-sandbox"]}
+        if os.environ.get("NF_CHROME"):
+            kw["executable_path"] = os.environ["NF_CHROME"]
+        try:
+            b = p.chromium.launch(**kw)
+        except Exception as exc:  # no browser installed
+            pytest.skip(f"no Chromium available: {exc}")
+        yield b
+        b.close()
+
+
+def _page(browser):
+    page = browser.new_page(viewport={"width": 1400, "height": 900})
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    return page, errors
+
+
+def _studio_flow(page):
+    page.wait_for_selector("#compile-status.ok", timeout=20000)
+    assert page.locator("#example-list button").count() == 6
+    page.click("#example-list button:has-text('broken_skip')")
+    page.wait_for_selector("#compile-status.bad")
+    assert "NF0203" in page.inner_text("#diags .diag.error")
+    page.click("#diags button:has-text('Apply fix')")
+    page.wait_for_selector("#compile-status.ok")
+    page.wait_for_function("document.querySelector('#code').textContent.includes('class Model(nn.Module)')")
+    page.fill("#copilot-input", "small cnn for 4 classes of images")
+    page.click("#btn-copilot")
+    page.wait_for_function("document.querySelector('#copilot-log').textContent.includes('compiled')")
+    page.click(".tab[data-tab=guided]")
+    assert page.is_hidden("#tab-studio")
+
+
+def _guided_flow(page, sample: str, expect: str):
+    page.select_option("#sample", sample)
+    page.wait_for_function("!document.querySelector('#btn-train').disabled", timeout=30000)
+    page.click("#btn-train")
+    page.wait_for_selector("#result .verdict", timeout=240000)
+    assert expect in page.inner_text("#result .verdict")
+    return page.inner_text("#health")
+
+
+def test_static_bundle_in_chrome(browser):
+    page, errors = _page(browser)
+    page.goto((ROOT / "site" / "index.html").as_uri())
+    assert page.is_visible("#mode-banner")
+    _studio_flow(page)
+    health = _guided_flow(page, "churn_leaky", "baseline")
+    assert "refund_issued" in health and "split by time" in health
+    assert page.locator("#result a.dl").count() == 6
+    with page.expect_download() as dl:
+        page.click("#result a.dl:has-text('predict.py')")
+    assert dl.value.suggested_filename == "predict.py"
+    _guided_flow(page, "houses", "R²")
+    page.click(".tab[data-tab=runs]")
+    page.wait_for_selector("#runs-table tbody tr")
+    assert page.locator("#runs-table tbody tr").count() == 2
+    assert not errors, errors
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.mark.slow
+def test_server_app_in_chrome(browser, tmp_path):
+    port = _free_port()
+    env = {**os.environ, "NEUROFORGE_HOME": str(tmp_path)}
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "neuroforge.server.app:app", "--port", str(port)],
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        import urllib.request
+
+        for _ in range(120):
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=1)
+                break
+            except Exception:
+                time.sleep(0.5)
+        page, errors = _page(browser)
+        page.goto(f"http://127.0.0.1:{port}/")
+        assert page.is_hidden("#mode-banner")
+        _studio_flow(page)
+        health = _guided_flow(page, "churn_leaky", "HistGradientBoosting")
+        assert "refund_issued" in health
+        assert page.locator("#result a.dl:has-text('ONNX')").count() == 1
+        assert not errors, errors
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)

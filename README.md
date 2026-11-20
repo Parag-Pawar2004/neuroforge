@@ -12,7 +12,15 @@ error[NF0203]: shape mismatch at Add: input 0 is [B, 16, 16, 16] but input 1 is 
   = fix available: insert a projection (1x1 Conv2D(16, stride=2)) on the mismatched path     [Apply fix]
 ```
 
-## Try it in 60 seconds
+## Try it
+
+**In your browser, nothing to install:** open the live demo at `https://<your-user>.github.io/neuroforge/`
+(GitHub Pages, published by `.github/workflows/pages.yml`), or just double-click [`site/index.html`](site/index.html).
+The Studio compiles graphs in the browser with a JavaScript port of the compiler that CI checks against the Python one,
+and Guided mode trains tabular models on your CSV, or on a built-in sample, without the data leaving your machine.
+Sharing and hosting options for the full app are in [docs/deploy.md](docs/deploy.md) (Render blueprint, Hugging Face Spaces, Docker).
+
+**The full app in 60 seconds:**
 
 ```bash
 pip install --extra-index-url https://download.pytorch.org/whl/cpu torch   # CPU torch is enough
@@ -44,7 +52,8 @@ docker compose up                     # same server in a container (set ANTHROPI
 | **Delivery** | One-click FastAPI + Dockerfile + ONNX + preprocessing bundle with schema validation and a simple drift warning; `.nfproj` sharing |
 | **Copilot** | Sentence → graph/patch. The compiler validates every proposal and feeds diagnostics back for up to 3 retries ([ADR 4](docs/adr/0004-compiler-guards-the-llm.md)). Claude via `ANTHROPIC_API_KEY`, or an offline rule-based fallback |
 | **Experiments** | SQLite run store: IR snapshot + hash, dataset fingerprint, config, seed, git commit, per-epoch history; run comparison with graph/config diff |
-| **UI** | Dependency-free SVG canvas (drag, wire, live shapes on every edge, inline diagnostics with *Apply fix*, generated-code pane, copilot box) and a Guided wizard with live loss curves, an update-ratio heatmap and a traffic light |
+| **UI** | Dependency-free SVG canvas (drag, wire, pan/zoom/fit, live shapes, inline diagnostics with *Apply fix*, generated-code pane, copilot box) and a Guided wizard with sample datasets, live loss curves, an update-ratio heatmap and a traffic light; tested in Chrome with Playwright |
+| **Browser demo** | The same UI as a single static file (`site/index.html`): JS compiler port (shapes, diagnostics, fixes, cost and generated code checked against Python), an in-browser MLP trainer with LR finder, telemetry and Advisor, and downloads (`model.py` + `weights.json` + `predict.py`) whose PyTorch predictions match the browser's |
 
 ## Evidence (reproduce all of it)
 
@@ -87,8 +96,10 @@ tests/  benchmarks/  docs/       # property-based + golden + e2e tests, benchmar
 
 ## Honest limitations
 
-* **Studio is vanilla JS + SVG, not React Flow.** It is dependency-free and served by FastAPI; it has been syntax-checked and
-  its API is covered by tests, but it has **not been driven in a real browser** (no Playwright e2e yet).
+* **Studio is vanilla JS + SVG, not React Flow.** It is dependency-free; Playwright tests drive both the static bundle and
+  the server app in Chrome, but only Chromium is tested (not Firefox/Safari), and there is no undo/redo yet.
+* **The browser demo is a subset:** a linear baseline instead of gradient boosting, permutation importance instead of
+  Integrated Gradients, MLP-only training, no ONNX/.pt2 export, and the offline copilot. The page states this.
 * **Image *folders*, text columns and transfer learning (`PretrainedBackbone`) are not implemented.** Images work as tensors
   (see the CNN benchmark); tabular data is the guided-mode path. Pretrained weights need `torchvision` and network access.
 * Job queue is an in-process worker thread (not arq/Redis); storage is stdlib SQLite (not SQLModel/Postgres); no auth or multi-user.

@@ -105,3 +105,14 @@ def test_leak_detector_regression_and_duplicates():
     tr = pd.DataFrame({"a": [1, 2, 3], "b": [1, 1, 1]})
     te = pd.DataFrame({"a": [3, 9], "b": [1, 1]})
     assert duplicate_overlap(tr, te) == 1
+
+
+def test_leak_detector_uses_one_category_mapping_for_train_and_val():
+    rng = np.random.default_rng(2)
+    names = np.array(["gold", "silver", "bronze"])
+    y_tr = np.r_[0, 1, 2, rng.integers(0, 3, 597)]  # train meets gold, silver, bronze in that order
+    y_va = np.r_[2, 1, 0, rng.integers(0, 3, 297)]  # validation meets them in reverse order
+    X_tr = pd.DataFrame({"tier": names[y_tr], "noise": rng.normal(size=600)})
+    X_va = pd.DataFrame({"tier": names[y_va], "noise": rng.normal(size=300)})
+    found = detect_target_leaks(X_tr, y_tr, X_va, y_va, "multiclass")
+    assert [f.column for f in found] == ["tier"]

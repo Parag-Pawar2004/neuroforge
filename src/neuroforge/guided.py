@@ -175,7 +175,7 @@ def run_guided(
         warnings.append(lk.message)
     dup = duplicate_overlap(df_tr[feats + [target]], df_te[feats + [target]])
     if dup:
-        msg = f"{dup} test rows are exact copies of training rows, so test scores are optimistic."
+        msg = f"{dup} test {'row is an exact copy' if dup == 1 else 'rows are exact copies'} of training rows, so test scores are optimistic."
         health.append(msg)
         warnings.append(msg)
     emit({"stage": "leakage", "findings": [lk.__dict__ for lk in leaks], "messages": health})

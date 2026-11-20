@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NeuroForge Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%236ea8ff%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2216%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 fill=%22%2306101f%22%3ENF%3C/text%3E%3C/svg%3E">
+<meta name="description" content="NeuroForge: a visual neural-architecture compiler and training studio. Runs in your browser.">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -16,6 +18,11 @@
   </nav>
   <div id="compile-status" class="pill">compiling…</div>
 </header>
+<div id="mode-banner" class="banner" hidden>
+  <b>Browser demo</b>: everything runs locally in your browser, and no data leaves your machine.
+  The full Python app adds ONNX/.pt2 export with an equivalence proof, a gradient-boosting baseline, CNN/attention training and the Claude copilot.
+  <a href="https://github.com/" id="repo-link" target="_blank" rel="noopener">Get the full app</a>
+</div>
 
 <main id="tab-studio" class="tabpane">
   <aside id="palette"><h3>Blocks</h3><div id="palette-list"></div>
@@ -25,7 +32,8 @@
     <button id="btn-save">Save .nfproj</button>
   </aside>
   <section id="canvas-wrap">
-    <div class="hint">Click a block's right dot, then another block's left dot to wire. Drag to move. Select + Delete removes.</div>
+    <div class="hint">Click a block's right dot, then another block's left dot to wire. Drag blocks to move, drag the background to pan, scroll to zoom. Select + Delete removes.</div>
+    <button id="btn-fit" class="fit" title="Fit the graph to the view">Fit</button>
     <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
   </section>
   <aside id="inspector">
@@ -43,12 +51,14 @@
 <main id="tab-guided" class="tabpane" hidden>
   <section class="panel">
     <h2>1. Upload your data</h2>
-    <input type="file" id="csv-file" accept=".csv,.tsv,.parquet">
+    <input type="file" id="csv-file" accept=".csv,.tsv,.txt">
+    <label>…or try a sample <select id="sample"><option value="">choose a sample dataset</option></select></label>
     <div id="profile"></div>
     <label>Column to predict <select id="target"></select></label>
     <div id="health"></div>
     <h2>2. Train</h2>
     <label>Max epochs <input type="number" id="epochs" value="60" min="1" max="500"></label>
+    <label>Learning rate <select id="lr"><option value="auto">auto (LR finder)</option><option value="0.01">1e-2</option><option value="0.003">3e-3</option><option value="0.001">1e-3</option><option value="0.0003">3e-4</option></select></label>
     <button id="btn-train" disabled>Train a model</button>
     <button id="btn-cancel" disabled>Cancel</button>
     <div id="stage" class="muted"></div>
@@ -72,6 +82,10 @@
     <pre id="compare-out">–</pre>
   </section>
 </main>
+<script src="/static/samples.js"></script>
+<script src="/static/engine.js"></script>
+<script src="/static/train.js"></script>
+<script src="/static/browser_backend.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

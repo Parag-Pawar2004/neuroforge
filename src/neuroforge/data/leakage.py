@@ -33,7 +33,7 @@ def detect_target_leaks(
     """
     findings: list[LeakFinding] = []
     for col in X_train.columns:
-        a, b = _encode(X_train[col]), _encode(X_val[col])
+        a, b = _encode_pair(X_train[col], X_val[col])
         if np.nanstd(a) == 0:
             continue
         a = np.nan_to_num(a, nan=-1.0).reshape(-1, 1)
@@ -56,6 +56,15 @@ def detect_target_leaks(
                 )
             )
     return sorted(findings, key=lambda f: -f.score)
+
+
+def _encode_pair(train: pd.Series, val: pd.Series) -> tuple[np.ndarray, np.ndarray]:
+    """Encode train and validation with one shared category mapping (unseen validation values get -1)."""
+    if pd.api.types.is_numeric_dtype(train) or pd.api.types.is_bool_dtype(train):
+        return train.astype(float).to_numpy(), val.astype(float).to_numpy()
+    codes, uniques = pd.factorize(train.astype(str))
+    lookup = {v: i for i, v in enumerate(uniques)}
+    return codes.astype(float), val.astype(str).map(lambda v: lookup.get(v, -1)).to_numpy(dtype=float)
 
 
 def _encode(s: pd.Series) -> np.ndarray:
