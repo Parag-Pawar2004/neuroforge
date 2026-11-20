@@ -60,7 +60,8 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - run: |
           pip install --extra-index-url https://download.pytorch.org/whl/cpu torch
-          pip install -e ".[explain]"
+          pip install -e ".[explain,science]"
       - run: python benchmarks/run_benchmarks.py
+      - run: python benchmarks/run_sciml_benchmarks.py
       - uses: actions/upload-artifact@v4
-        with: { name: benchmark-results, path: benchmarks/RESULTS.md }
+        with: { name: benchmark-results, path: "benchmarks/*RESULTS.md" }

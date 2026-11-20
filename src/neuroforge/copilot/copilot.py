@@ -12,9 +12,10 @@ from typing import Any, Protocol
 
 from neuroforge.compiler import apply_fix, compile_graph
 from neuroforge.compiler.diagnostics import Fix, PatchOp
-from neuroforge.ir.schema import Edge, Graph, Node
+from neuroforge.ir.schema import Graph
 from neuroforge.ops import REGISTRY
 from neuroforge.recommender import cnn_graph, mlp_graph
+from neuroforge.templates import gnn_graph, ode_graph, pinn_graph, recurrent_graph, transformer_graph
 
 
 class LLM(Protocol):
@@ -147,10 +148,32 @@ class RuleBasedLLM:
         classes = int(next(iter(re.findall(r"(\d+)\s*(?:classes|categories|labels)", req)), 2))
         feats = int(next(iter(re.findall(r"(\d+)\s*(?:features|columns|inputs)", req)), 10))
         small = any(w in req for w in ("small", "tiny", "simple", "light"))
+        out = 1 if classes == 2 and "regress" not in req else classes
+        steps = int(next(iter(re.findall(r"(\d+)\s*(?:steps|timesteps|time steps)", req)), 16))
+        nodes = int(next(iter(re.findall(r"(\d+)\s*nodes", req)), 20))
         if any(w in req for w in ("image", "cnn", "picture", "photo", "convolution")):
             g = cnn_graph(3, 32, classes, width=8 if small else 16, name="copilot_cnn")
+        elif any(w in req for w in ("pinn", "physics", "pde", "differential equation")):
+            g = pinn_graph(in_dim=3 if "3d" in req or "2d" in req else 2, width=32 if small else 64)
+        elif re.search(r"\bgraph\b|\bgnn\b|molecule|social network|citation", req):
+            layer = (
+                "GATConv"
+                if re.search(r"\bgat\b|attention", req)
+                else "GINConv"
+                if re.search(r"\bgin\b|isomorphism", req)
+                else "SAGEConv"
+                if "sage" in req
+                else "GCNConv"
+            )
+            level = any(w in req for w in ("graph classification", "molecule", "whole graph", "per graph"))
+            g = gnn_graph(nodes, feats, classes, layer=layer, hidden=16 if small else 32, graph_level=level)
+        elif re.search(r"\bode\b|neural ode|continuous", req):
+            g = ode_graph(feats, out, hidden=16 if small else 32)
+        elif re.search(r"\blstm\b|\bgru\b|recurrent|\brnn\b|time series|forecast", req):
+            kind = "GRU" if "gru" in req else "LSTM"
+            g = recurrent_graph(steps, feats, out, kind=kind, hidden=16 if small else 32)
         elif any(w in req for w in ("attention", "transformer", "sequence")):
-            g = _attention_graph(feats, classes)
+            g = transformer_graph(steps, feats, classes, depth=1 if small else 2)
         else:
             hidden = [16] if small else [64, 32]
             if any(w in req for w in ("deep", "residual", "skip")):
@@ -164,27 +187,6 @@ class RuleBasedLLM:
                 name="copilot_mlp",
             )
         return json.dumps({"graph": g.model_dump(mode="json")})
-
-
-def _attention_graph(dim: int, classes: int) -> Graph:
-    dim = max(4, dim - dim % 4)
-    nodes = [
-        Node(id="x", op="Input", params={"shape": [8, dim]}),
-        Node(id="ln", op="LayerNorm"),
-        Node(id="attn", op="SelfAttention", params={"heads": 4}),
-        Node(id="res", op="Add"),
-        Node(id="pool", op="LayerNorm"),
-        Node(id="out", op="Dense", params={"out_features": classes}),
-    ]
-    edges = [
-        Edge.make("x", "ln"),
-        Edge.make("ln", "attn"),
-        Edge.make("attn", "res", 0),
-        Edge.make("x", "res", 1),
-        Edge.make("res", "pool"),
-        Edge.make("pool", "out"),
-    ]
-    return Graph(name="copilot_attention", inputs=["x"], outputs=["out"], nodes=nodes, edges=edges)
 
 
 def default_llm() -> LLM:

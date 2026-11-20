@@ -1,0 +1,152 @@
+{
+  "format": "nfproj",
+  "version": 1,
+  "graph": {
+    "ir_version": 2,
+    "name": "pinn_fourier",
+    "inputs": [
+      "xt"
+    ],
+    "outputs": [
+      "u"
+    ],
+    "nodes": [
+      {
+        "id": "xt",
+        "op": "Input",
+        "params": {
+          "shape": [
+            2
+          ]
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "ff",
+        "op": "FourierFeatures",
+        "params": {
+          "features": 16,
+          "scale": 1.0
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "fc1",
+        "op": "Dense",
+        "params": {
+          "out_features": 64
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "act1",
+        "op": "Sine",
+        "params": {
+          "w0": 1.0
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "fc2",
+        "op": "Dense",
+        "params": {
+          "out_features": 64
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "act2",
+        "op": "Sine",
+        "params": {
+          "w0": 1.0
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "u",
+        "op": "Dense",
+        "params": {
+          "out_features": 1
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      }
+    ],
+    "edges": [
+      {
+        "src": {
+          "node": "xt",
+          "port": 0
+        },
+        "dst": {
+          "node": "ff",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "ff",
+          "port": 0
+        },
+        "dst": {
+          "node": "fc1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "fc1",
+          "port": 0
+        },
+        "dst": {
+          "node": "act1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "act1",
+          "port": 0
+        },
+        "dst": {
+          "node": "fc2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "fc2",
+          "port": 0
+        },
+        "dst": {
+          "node": "act2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "act2",
+          "port": 0
+        },
+        "dst": {
+          "node": "u",
+          "port": 0
+        }
+      }
+    ],
+    "meta": {}
+  }
+}

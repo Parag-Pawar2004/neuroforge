@@ -116,6 +116,104 @@ def attention_seq() -> Graph:
     return Graph(inputs=["x"], outputs=["head"], nodes=nodes, edges=edges)
 
 
+def seq(spec: list[tuple[str, str, dict[str, object]]], inputs: dict[str, list[int]]) -> Graph:
+    """Build a graph from (id, op, params) rows; each node feeds the next unless it names its sources."""
+    nodes = [N(i, "Input", shape=s) for i, s in inputs.items()]
+    edges: list[Edge] = []
+    prev = next(iter(inputs))
+    for nid, op, params in spec:
+        srcs = params.pop("_from", [prev])
+        nodes.append(N(nid, op, **params))
+        edges += [Edge.make(s, nid, k) for k, s in enumerate(srcs)]  # type: ignore[union-attr]
+        prev = nid
+    return Graph(inputs=list(inputs), outputs=[prev], nodes=nodes, edges=edges)
+
+
+def transformer_classifier() -> Graph:
+    """Sequence classifier: positional encoding + two Transformer blocks + mean pooling."""
+    return seq(
+        [
+            ("embed", "Dense", {"out_features": 32}),
+            ("pos", "PositionalEncoding", {}),
+            ("block1", "TransformerBlock", {"heads": 4, "mlp_ratio": 2, "dropout": 0.1}),
+            ("block2", "TransformerBlock", {"heads": 4, "mlp_ratio": 2, "dropout": 0.1}),
+            ("norm", "LayerNorm", {}),
+            ("pool", "MeanPool", {}),
+            ("head", "Dense", {"out_features": 3}),
+        ],
+        {"x": [24, 8]},
+    )
+
+
+def lstm_forecaster() -> Graph:
+    """Time-series forecaster: stacked GRU -> LSTM, predicting the next 4 values."""
+    return seq(
+        [
+            ("gru", "GRU", {"hidden": 32, "return_sequences": True}),
+            ("lstm", "LSTM", {"hidden": 32}),
+            ("drop", "Dropout", {"p": 0.1}),
+            ("head", "Dense", {"out_features": 4}),
+        ],
+        {"x": [30, 3]},
+    )
+
+
+def gnn_node_classifier() -> Graph:
+    """Node classification on a 20-node graph: GCN then multi-head graph attention."""
+    return seq(
+        [
+            ("gcn", "GCNConv", {"out_features": 32, "_from": ["x", "adj"]}),
+            ("act1", "ReLU", {}),
+            ("drop", "Dropout", {"p": 0.2}),
+            ("gat", "GATConv", {"out_features": 4, "heads": 2, "_from": ["drop", "adj"]}),
+        ],
+        {"x": [20, 8], "adj": [20, 20]},
+    )
+
+
+def gin_graph_classifier() -> Graph:
+    """Whole-graph classification: two GIN layers, SAGE, mean-pool readout, classifier."""
+    return seq(
+        [
+            ("gin1", "GINConv", {"out_features": 32, "_from": ["x", "adj"]}),
+            ("gin2", "GINConv", {"out_features": 32, "_from": ["gin1", "adj"]}),
+            ("sage", "SAGEConv", {"out_features": 32, "_from": ["gin2", "adj"]}),
+            ("act", "ReLU", {}),
+            ("readout", "MeanPool", {}),
+            ("head", "Dense", {"out_features": 2}),
+        ],
+        {"x": [12, 4], "adj": [12, 12]},
+    )
+
+
+def pinn_fourier() -> Graph:
+    """Coordinate network for a PINN: (x, t) -> Fourier features -> sine MLP -> u(x, t)."""
+    return seq(
+        [
+            ("ff", "FourierFeatures", {"features": 16, "scale": 1.0}),
+            ("fc1", "Dense", {"out_features": 64}),
+            ("act1", "Sine", {"w0": 1.0}),
+            ("fc2", "Dense", {"out_features": 64}),
+            ("act2", "Sine", {"w0": 1.0}),
+            ("u", "Dense", {"out_features": 1}),
+        ],
+        {"xt": [2]},
+    )
+
+
+def ode_classifier() -> Graph:
+    """Neural-ODE classifier: lift features, flow them with an RK4 ODE block, classify."""
+    return seq(
+        [
+            ("lift", "Dense", {"out_features": 16}),
+            ("act", "Tanh", {}),
+            ("ode", "ODEBlock", {"hidden": 32, "steps": 6, "method": "rk4"}),
+            ("head", "Dense", {"out_features": 2}),
+        ],
+        {"x": [2]},
+    )
+
+
 if __name__ == "__main__":
     g = mlp_graph(12, 1, [32, 16], dropout=0.3)
     for n in g.nodes:
@@ -127,4 +225,10 @@ if __name__ == "__main__":
     save("resnet_small", resnet_small())
     save("broken_skip", broken_skip())
     save("attention_block", attention_seq())
+    save("transformer_classifier", transformer_classifier())
+    save("lstm_forecaster", lstm_forecaster())
+    save("gnn_node_classifier", gnn_node_classifier())
+    save("gin_graph_classifier", gin_graph_classifier())
+    save("pinn_fourier", pinn_fourier())
+    save("ode_classifier", ode_classifier())
     print("wrote examples")

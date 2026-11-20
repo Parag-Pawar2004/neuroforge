@@ -4,11 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "neuroforge"
-version = "2.0.0"
-description = "A visual neural-architecture compiler and training studio: typed IR, meta-device shape inference, Rust-style diagnostics, verified exports."
+version = "2.1.0"
+description = "A visual neural-architecture compiler and training studio (MLP, CNN, Transformer, RNN, GNN, Neural ODE, PINN): typed IR, meta-device shape inference, Rust-style diagnostics, verified exports."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
+keywords = ["neural-architecture", "compiler", "pytorch", "onnx", "pinn", "neural-ode", "graph-neural-network", "transformer"]
 dependencies = [
   "torch>=2.4",
   "pydantic>=2.5",
@@ -29,7 +30,8 @@ server = ["fastapi", "uvicorn", "websockets"]
 hpo = ["optuna"]
 explain = ["captum"]
 llm = ["anthropic"]
-dev = ["pytest", "pytest-cov", "hypothesis", "ruff", "mypy", "httpx", "optuna", "captum", "fastapi", "uvicorn", "websockets"]
+science = ["matplotlib", "networkx"]
+dev = ["matplotlib", "networkx", "pytest", "pytest-cov", "hypothesis", "ruff", "mypy", "httpx", "optuna", "captum", "fastapi", "uvicorn", "websockets"]
 
 [project.scripts]
 neuroforge = "neuroforge.cli:main"

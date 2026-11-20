@@ -77,6 +77,11 @@
       const v = raw[k];
       const t = schemaTypeOk(v, prop);
       if (!t) { errors.push(`${k}: Input should be a valid ${(prop.anyOf ? prop.anyOf.map(x => x.type).join(" or ") : prop.type)}`); continue; }
+      if (t.enum && !t.enum.includes(v)) {
+        const opts = t.enum.map(x => `'${x}'`);
+        errors.push(`${k}: Input should be ${opts.length > 1 ? opts.slice(0, -1).join(", ") + " or " + opts[opts.length - 1] : opts[0]}`);
+        continue;
+      }
       if (v !== null && typeof v === "number") {
         if (t.exclusiveMinimum !== undefined && !(v > t.exclusiveMinimum)) errors.push(`${k}: Input should be greater than ${t.exclusiveMinimum}`);
         if (t.minimum !== undefined && !(v >= t.minimum)) errors.push(`${k}: Input should be greater than or equal to ${t.minimum}`);
@@ -208,6 +213,85 @@
       code: (ins, p) => ({init: `nn.${cls}(${ins[0][1]}, ${p.out_channels}, kernel_size=${p.kernel_size}, stride=${p.stride}, padding=${p.padding}, bias=${pyBool(p.bias)})`, call: "{mod}({a0})"}),
     };
   }
+  // ---- advanced ops (mirror src/neuroforge/ops/advanced.py)
+  const last = s => s[s.length - 1];
+  const concreteLast = (op, s) => { const d = last(s); if (typeof d !== "number") throw new ShapeError("NF0201", `${op} needs a concrete last dimension`); return d; };
+  const positions = s => (s.length > 2 ? prod(s.slice(1, -1)) : 1);
+  RULES.TransformerBlock = {
+    infer: (ins, p) => {
+      const s = single("TransformerBlock", ins); requireRank("TransformerBlock", s, [3]);
+      const d = concreteLast("TransformerBlock", s);
+      if (d % p.heads) throw new ShapeError("NF0205", `TransformerBlock embedding dim ${d} is not divisible by heads=${p.heads}`, `choose heads that divide ${d}`);
+      return s.slice();
+    },
+    params: (ins, p) => { const d = last(ins[0]), h = d * p.mlp_ratio; return 4 * d * d + 8 * d + 2 * d * h + h + d; },
+    flops: (ins, out, p) => { const t = prod(out.slice(1, -1)), d = last(out); return 8 * t * d * d + 4 * t * t * d + 4 * t * d * d * p.mlp_ratio; },
+    code: (ins, p) => ({init: `TransformerBlock(${last(ins[0])}, ${p.heads}, ${p.mlp_ratio}, ${pyFloat(p.dropout)})`, call: "{mod}({a0})"}),
+  };
+  RULES.PositionalEncoding = {
+    infer: ins => {
+      const s = single("PositionalEncoding", ins); requireRank("PositionalEncoding", s, [3]);
+      if (typeof s[1] !== "number") throw new ShapeError("NF0201", "PositionalEncoding needs a concrete sequence length");
+      concreteLast("PositionalEncoding", s); return s.slice();
+    },
+    flops: (ins, out) => numel(out),
+    code: ins => ({init: `PositionalEncoding(${ins[0][1]}, ${ins[0][2]})`, call: "{mod}({a0})"}),
+  };
+  for (const kind of ["LSTM", "GRU"]) {
+    const gates = kind === "LSTM" ? 4 : 3;
+    RULES[kind] = {
+      infer: (ins, p) => { const s = single(kind, ins); requireRank(kind, s, [3]); concreteLast(kind, s); return p.return_sequences ? [s[0], s[1], p.hidden] : [s[0], p.hidden]; },
+      params: (ins, p) => gates * (ins[0][2] * p.hidden + p.hidden * p.hidden + 2 * p.hidden),
+      flops: (ins, out, p) => 2 * ins[0][1] * gates * (ins[0][2] * p.hidden + p.hidden * p.hidden),
+      code: (ins, p) => ({init: `Recurrent('${kind}', ${last(ins[0])}, ${p.hidden}, ${pyBool(p.return_sequences)})`, call: "{mod}({a0})"}),
+    };
+  }
+  RULES.MeanPool = {
+    infer: ins => { const s = single("MeanPool", ins); requireRank("MeanPool", s, [3]); return [s[0], s[2]]; },
+    flops: ins => numel(ins[0]),
+    code: () => ({init: null, call: "{a0}.mean(dim=1)"}),
+  };
+  RULES.FourierFeatures = {
+    infer: (ins, p) => { const s = single("FourierFeatures", ins); requireRank("FourierFeatures", s, [2]); concreteLast("FourierFeatures", s); return [s[0], 2 * p.features]; },
+    flops: (ins, out, p) => 2 * last(ins[0]) * p.features + 2 * p.features,
+    code: (ins, p) => ({init: `FourierFeatures(${last(ins[0])}, ${p.features}, ${pyFloat(p.scale)})`, call: "{mod}({a0})"}),
+  };
+  RULES.Sine = {infer: same("Sine"), flops: (ins, out) => numel(out), code: (ins, p) => ({init: `Sine(${pyFloat(p.w0)})`, call: "{mod}({a0})"})};
+  RULES.ODEBlock = {
+    infer: ins => { const s = single("ODEBlock", ins); requireRank("ODEBlock", s, [2, 3]); concreteLast("ODEBlock", s); return s.slice(); },
+    params: (ins, p) => { const d = last(ins[0]); return 2 * d * p.hidden + p.hidden + d; },
+    flops: (ins, out, p) => p.steps * (p.method === "rk4" ? 4 : 1) * positions(out) * 4 * last(out) * p.hidden,
+    code: (ins, p) => ({init: `ODEBlock(${last(ins[0])}, ${p.hidden}, ${p.steps}, '${p.method}')`, call: "{mod}({a0})"}),
+  };
+  const GRAPH_PARAMS = {
+    GCNConv: (f, o) => f * o + o,
+    SAGEConv: (f, o) => 2 * f * o + o,
+    GINConv: (f, o) => f * o + o + o * o + o + 1,
+    GATConv: (f, o) => f * o + 3 * o,
+  };
+  const GRAPH_FLOPS = {
+    GCNConv: (n, f, o) => 2 * n * f * o + 2 * n * n * o,
+    SAGEConv: (n, f, o) => 2 * n * n * f + 4 * n * f * o,
+    GINConv: (n, f, o) => 2 * n * n * f + 2 * n * f * o + 2 * n * o * o,
+    GATConv: (n, f, o) => 2 * n * f * o + 4 * n * n * o,
+  };
+  for (const op of Object.keys(GRAPH_PARAMS)) {
+    RULES[op] = {
+      infer: (ins, p) => {
+        if (ins.length !== 2) throw new ShapeError("NF0102", `${op} takes 2 inputs (node features, adjacency), got ${ins.length}`, "connect node features to port 0 and the [N, N] adjacency matrix to port 1");
+        const [x, adj] = ins; requireRank(op, x, [3]);
+        const n = x[1];
+        if (adj.length !== 3 || adj[1] !== n || adj[2] !== n) throw new ShapeError("NF0206", `${op} adjacency must be [B, ${n}, ${n}] to match ${n} nodes, got ${fmtShape(adj)}`, "port 1 takes the adjacency matrix; check the inputs aren't swapped");
+        concreteLast(op, x);
+        if (op === "GATConv" && p.out_features % p.heads) throw new ShapeError("NF0205", `GATConv out_features ${p.out_features} is not divisible by heads=${p.heads}`, `choose heads that divide ${p.out_features}`);
+        return [x[0], x[1], p.out_features];
+      },
+      params: (ins, p) => GRAPH_PARAMS[op](last(ins[0]), p.out_features),
+      flops: (ins, out, p) => GRAPH_FLOPS[op](ins[0][1], ins[0][2], p.out_features),
+      code: (ins, p) => ({init: `${op}(${last(ins[0])}, ${p.out_features}${op === "GATConv" ? ", " + p.heads : ""})`, call: "{mod}({a0}, {a1})"}),
+    };
+  }
+
   for (const [op, cls] of Object.entries(ACT_CLASSES)) {
     RULES[op] = {infer: same(op), flops: (ins, out) => numel(out), code: () => ({init: `nn.${cls}()`, call: "{mod}({a0})"})};
   }
@@ -553,7 +637,7 @@
   function pyJson(v) {  // json.dumps(sort_keys=True) with Python's default separators
     if (v === null || v === undefined) return "null";
     if (typeof v === "boolean") return v ? "true" : "false";
-    if (typeof v === "number") return Number.isInteger(v) ? String(v) : pyFloat(v);
+    if (typeof v === "number") return Number.isInteger(v) && Math.abs(v) < 2 ** 53 ? String(v) : pyFloat(v);
     if (typeof v === "string") return JSON.stringify(v).replace(/[\u007f-￿]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
     if (Array.isArray(v)) return "[" + v.map(pyJson).join(", ") + "]";
     return "{" + Object.keys(v).sort().map(k => pyJson(k) + ": " + pyJson(v[k])).join(", ") + "}";
@@ -580,17 +664,6 @@
     return (await sha256Hex(pyJson(payload))).slice(0, 16);
   }
 
-  const ATTENTION_PRELUDE = `
-class SelfAttention(nn.Module):
-    """Multi-head self-attention over a [B, T, D] sequence."""
-
-    def __init__(self, dim: int, heads: int) -> None:
-        super().__init__()
-        self.attn = nn.MultiheadAttention(dim, heads, batch_first=True)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.attn(x, x, x, need_weights=False)[0]
-`;
 
   function formatCall(tpl, mod, args) {
     const keys = {mod, args: args.join(", "), plus: args.join(" + "), times: args.join(" * "), list: "[" + args.join(", ") + "]"};
@@ -601,14 +674,15 @@ class SelfAttention(nn.Module):
   /** Unformatted source, character-identical to Python's generate_source(..., format_code=False). */
   async function generateSource(g, shapes) {
     const nm = nodeMap(g), init = [], fwd = [];
-    let attention = false;
+    const preludes = new Set();
     for (const nid of topoOrder(g)) {
       const node = nm[nid];
       if (node.op === "Input") continue;
       const {params} = parseParams(DATA.opsByName[node.op], node.params);
       const srcs = incoming(g, nid).map(e => e.src.node);
       const tpl = RULES[node.op].code(srcs.map(s => shapes[s]), params);
-      if (node.op === "SelfAttention") attention = true;
+      const pre = DATA.opsByName[node.op].prelude;
+      if (pre) preludes.add(pre);
       if (tpl.init !== null) init.push(`self.${nid} = ${tpl.init}`);
       fwd.push(`${nid} = ${formatCall(tpl.call, "self." + nid, srcs)}  # ${fmtShape(shapes[nid])}${node.label ? "  # " + node.label : ""}`);
     }
@@ -616,7 +690,7 @@ class SelfAttention(nn.Module):
     const ret = g.outputs.length === 1 ? "torch.Tensor" : "tuple[torch.Tensor, ...]";
     const smoke = g.inputs.map(i => `torch.randn(2, ${shapes[i].slice(1).join(", ")})`).join(", ");
     let lines = [`"""${g.name}: generated by NeuroForge (graph hash ${await contentHash(g)})."""`, "", "import torch", "from torch import nn", ""];
-    if (attention) lines.push(ATTENTION_PRELUDE);
+    [...preludes].sort().forEach(name => lines.push(DATA.preludes[name]));
     lines = lines.concat(["", "class Model(nn.Module):", "    def __init__(self) -> None:", "        super().__init__()"]);
     lines = lines.concat(init.length ? init.map(l => "        " + l) : ["        pass"]);
     lines = lines.concat(["", `    def forward(self, ${inArgs}) -> ${ret}:`], fwd.map(l => "        " + l));
@@ -655,12 +729,51 @@ class SelfAttention(nn.Module):
     return {ir_version: 2, name, inputs: ["x"], outputs: ["out"], nodes, edges, meta: {}};
   }
 
-  function attentionGraph(dim, classes) {
-    dim = Math.max(4, dim - (dim % 4));
-    const nodes = [N("x", "Input", {shape: [8, dim]}), N("ln", "LayerNorm"), N("attn", "SelfAttention", {heads: 4}), N("res", "Add"), N("pool", "LayerNorm"), N("out", "Dense", {out_features: classes})];
-    const edges = [edge("x", "ln"), edge("ln", "attn"), edge("attn", "res", 0), edge("x", "res", 1), edge("res", "pool"), edge("pool", "out")];
-    return {ir_version: 2, name: "copilot_attention", inputs: ["x"], outputs: ["out"], nodes, edges, meta: {}};
+  // templates (mirror src/neuroforge/templates.py)
+  function chainBuilder(inputs) {
+    const ids = Object.keys(inputs);
+    const c = {nodes: ids.map(k => N(k, "Input", {shape: inputs[k]})), edges: [], cur: ids[0]};
+    c.add = (nid, op, params = {}, extra = []) => {
+      c.nodes.push(N(nid, op, params));
+      [c.cur, ...extra].forEach((src, port) => c.edges.push(edge(src, nid, port)));
+      c.cur = nid; return c;
+    };
+    c.graph = name => ({ir_version: 2, name, inputs: ids, outputs: [c.cur], nodes: c.nodes, edges: c.edges, meta: {}});
+    return c;
   }
+  const templates = {
+    transformer(seqLen, features, outputs, {dim = 32, depth = 2, heads = 4} = {}) {
+      const c = chainBuilder({x: [seqLen, features]});
+      c.add("embed", "Dense", {out_features: dim}).add("pos", "PositionalEncoding");
+      for (let i = 0; i < depth; i++) c.add(`block${i + 1}`, "TransformerBlock", {heads, mlp_ratio: 2, dropout: 0.1});
+      return c.add("norm", "LayerNorm").add("pool", "MeanPool").add("head", "Dense", {out_features: outputs}).graph("transformer");
+    },
+    recurrent(seqLen, features, outputs, {kind = "LSTM", hidden = 32} = {}) {
+      const c = chainBuilder({x: [seqLen, features]});
+      c.add("rnn1", kind, {hidden, return_sequences: true}).add("rnn2", kind, {hidden});
+      return c.add("drop", "Dropout", {p: 0.1}).add("head", "Dense", {out_features: outputs}).graph(kind.toLowerCase());
+    },
+    gnn(nNodes, features, outputs, {layer = "GCNConv", hidden = 32, depth = 2, graphLevel = false} = {}) {
+      const c = chainBuilder({x: [nNodes, features], adj: [nNodes, nNodes]});
+      for (let i = 0; i < depth; i++) {
+        const params = {out_features: hidden}; if (layer === "GATConv") params.heads = 4;
+        c.add(`conv${i + 1}`, layer, params, ["adj"]).add(`act${i + 1}`, "ReLU");
+      }
+      if (graphLevel) c.add("readout", "MeanPool");
+      return c.add("head", "Dense", {out_features: outputs}).graph(graphLevel ? "graph_level_gnn" : "node_gnn");
+    },
+    pinn({inDim = 2, outputs = 1, width = 64, depth = 3, fourier = 16} = {}) {
+      const c = chainBuilder({coords: [inDim]});
+      if (fourier) c.add("ff", "FourierFeatures", {features: fourier, scale: 1.0});
+      for (let i = 0; i < depth; i++) c.add(`fc${i + 1}`, "Dense", {out_features: width}).add(`act${i + 1}`, "Sine", {w0: 1.0});
+      return c.add("u", "Dense", {out_features: outputs}).graph("pinn");
+    },
+    ode(features, outputs, {hidden = 32, width = 16} = {}) {
+      const c = chainBuilder({x: [features]});
+      c.add("lift", "Dense", {out_features: width}).add("act", "Tanh").add("ode", "ODEBlock", {hidden, steps: 6, method: "rk4"});
+      return c.add("head", "Dense", {out_features: outputs}).graph("neural_ode");
+    },
+  };
 
   function recommend(nRows, nFeatures, task, nClasses = 2) {
     const out = task === "binary" || task === "regression" ? 1 : nClasses;
@@ -689,7 +802,17 @@ class SelfAttention(nn.Module):
     const classes = num(/(\d+)\s*(?:classes|categories|labels)/, 2), feats = num(/(\d+)\s*(?:features|columns|inputs)/, 10);
     const small = ["small", "tiny", "simple", "light"].some(w => req.includes(w));
     if (["image", "cnn", "picture", "photo", "convolution"].some(w => req.includes(w))) return cnnGraph(3, 32, classes, small ? 8 : 16, "copilot_cnn");
-    if (["attention", "transformer", "sequence"].some(w => req.includes(w))) return attentionGraph(feats, classes);
+    const out = classes === 2 && !req.includes("regress") ? 1 : classes;
+    const steps = num(/(\d+)\s*(?:steps|timesteps|time steps)/, 16), nNodes = num(/(\d+)\s*nodes/, 20);
+    if (["pinn", "physics", "pde", "differential equation"].some(w => req.includes(w))) return templates.pinn({inDim: req.includes("3d") || req.includes("2d") ? 3 : 2, width: small ? 32 : 64});
+    if (/\bgraph\b|\bgnn\b|molecule|social network|citation/.test(req)) {
+      const layer = /\bgat\b|attention/.test(req) ? "GATConv" : /\bgin\b|isomorphism/.test(req) ? "GINConv" : req.includes("sage") ? "SAGEConv" : "GCNConv";
+      const graphLevel = ["graph classification", "molecule", "whole graph", "per graph"].some(w => req.includes(w));
+      return templates.gnn(nNodes, feats, classes, {layer, hidden: small ? 16 : 32, graphLevel});
+    }
+    if (/\bode\b|neural ode|continuous/.test(req)) return templates.ode(feats, out, {hidden: small ? 16 : 32});
+    if (/\blstm\b|\bgru\b|recurrent|\brnn\b|time series|forecast/.test(req)) return templates.recurrent(steps, feats, out, {kind: req.includes("gru") ? "GRU" : "LSTM", hidden: small ? 16 : 32});
+    if (["attention", "transformer", "sequence"].some(w => req.includes(w))) return templates.transformer(steps, feats, classes, {depth: small ? 1 : 2});
     let hidden = small ? [16] : [64, 32];
     if (["deep", "residual", "skip"].some(w => req.includes(w))) hidden = [32, 32, 32, 32];
     return mlpGraph(feats, classes === 2 && !req.includes("regress") ? 1 : classes, hidden, {dropout: 0.2, residual: req.includes("residual") || req.includes("skip"), name: "copilot_mlp"});
@@ -710,6 +833,7 @@ class SelfAttention(nn.Module):
   // ------------------------------------------------------------------ public API
   function init(data) {
     DATA.ops = data.ops || [];
+    DATA.preludes = data.preludes || {};
     DATA.opsByName = Object.fromEntries(DATA.ops.map(o => [o.name, o]));
     DATA.examples = data.examples || {};
     if (data.module_attrs) DATA.moduleAttrs = new Set(data.module_attrs);
@@ -717,7 +841,7 @@ class SelfAttention(nn.Module):
 
   root.NFEngine = Object.assign(root.NFEngine || {}, {
     init, DATA, compileGraph, applyFix, generateSource, contentHash, normalizeGraph, render, describePatch,
-    recommend, mlpGraph, cnnGraph, ruleBasedCopilot, diffGraphs, parseParams, topoOrder, incoming, nodeMap, isValidNodeId, pyFloat,
+    recommend, mlpGraph, cnnGraph, templates, ruleBasedCopilot, diffGraphs, parseParams, topoOrder, incoming, nodeMap, isValidNodeId, pyFloat,
   });
   if (typeof module !== "undefined" && module.exports) module.exports = root.NFEngine;
 })(typeof globalThis !== "undefined" ? globalThis : this);

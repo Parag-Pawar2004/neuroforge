@@ -54,7 +54,20 @@ def test_generated_code_is_lint_clean_and_runs(path, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "name", ["tabular_mlp", "small_cnn", "resnet_small", "attention_block", "residual_mlp"]
+    "name",
+    [
+        "tabular_mlp",
+        "small_cnn",
+        "resnet_small",
+        "attention_block",
+        "residual_mlp",
+        "transformer_classifier",
+        "lstm_forecaster",
+        "gnn_node_classifier",
+        "gin_graph_classifier",
+        "pinn_fourier",
+        "ode_classifier",
+    ],
 )
 def test_triple_equivalence_examples(name):
     m = compile_graph(load(ROOT / "examples" / f"{name}.nfproj")).build_module()

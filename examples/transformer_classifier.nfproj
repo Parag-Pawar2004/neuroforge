@@ -1,0 +1,170 @@
+{
+  "format": "nfproj",
+  "version": 1,
+  "graph": {
+    "ir_version": 2,
+    "name": "transformer_classifier",
+    "inputs": [
+      "x"
+    ],
+    "outputs": [
+      "head"
+    ],
+    "nodes": [
+      {
+        "id": "x",
+        "op": "Input",
+        "params": {
+          "shape": [
+            24,
+            8
+          ]
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "embed",
+        "op": "Dense",
+        "params": {
+          "out_features": 32
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "pos",
+        "op": "PositionalEncoding",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "block1",
+        "op": "TransformerBlock",
+        "params": {
+          "heads": 4,
+          "mlp_ratio": 2,
+          "dropout": 0.1
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "block2",
+        "op": "TransformerBlock",
+        "params": {
+          "heads": 4,
+          "mlp_ratio": 2,
+          "dropout": 0.1
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "norm",
+        "op": "LayerNorm",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "pool",
+        "op": "MeanPool",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "head",
+        "op": "Dense",
+        "params": {
+          "out_features": 3
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      }
+    ],
+    "edges": [
+      {
+        "src": {
+          "node": "x",
+          "port": 0
+        },
+        "dst": {
+          "node": "embed",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "embed",
+          "port": 0
+        },
+        "dst": {
+          "node": "pos",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "pos",
+          "port": 0
+        },
+        "dst": {
+          "node": "block1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "block1",
+          "port": 0
+        },
+        "dst": {
+          "node": "block2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "block2",
+          "port": 0
+        },
+        "dst": {
+          "node": "norm",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "norm",
+          "port": 0
+        },
+        "dst": {
+          "node": "pool",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "pool",
+          "port": 0
+        },
+        "dst": {
+          "node": "head",
+          "port": 0
+        }
+      }
+    ],
+    "meta": {}
+  }
+}

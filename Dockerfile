@@ -6,7 +6,7 @@ COPY src ./src
 COPY web ./web
 COPY examples ./examples
 RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu torch \
- && pip install ".[server,hpo,explain,llm]"
+ && pip install ".[server,hpo,explain,llm,science]"
 EXPOSE 8000
 VOLUME /data
 # PORT is set by hosts such as Render, Railway, Fly.io and Hugging Face Spaces; defaults to 8000

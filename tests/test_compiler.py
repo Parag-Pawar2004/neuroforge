@@ -187,12 +187,23 @@ def test_meta_and_hand_rules_agree_for_every_op():
         "Multiply": ([["B", 4], ["B", 4]], {}),
         "Concat": ([["B", 4, 2], ["B", 4, 3]], {"axis": 2}),
         "Input": ([], {"shape": [3, 4]}),
+        "TransformerBlock": ([["B", 5, 8]], {"heads": 2, "mlp_ratio": 2}),
+        "PositionalEncoding": ([["B", 5, 7]], {}),
+        "LSTM": ([["B", 5, 3]], {"hidden": 4}),
+        "GRU": ([["B", 5, 3]], {"hidden": 4, "return_sequences": True}),
+        "MeanPool": ([["B", 5, 3]], {}),
+        "FourierFeatures": ([["B", 2]], {"features": 5}),
+        "ODEBlock": ([["B", 5, 3]], {"hidden": 4, "steps": 2}),
+        "GCNConv": ([["B", 5, 3], ["B", 5, 5]], {"out_features": 4}),
+        "SAGEConv": ([["B", 5, 3], ["B", 5, 5]], {"out_features": 4}),
+        "GINConv": ([["B", 5, 3], ["B", 5, 5]], {"out_features": 4}),
+        "GATConv": ([["B", 5, 3], ["B", 5, 5]], {"out_features": 4, "heads": 2}),
     }
     import torch
 
     for name, spec in REGISTRY.items():
         ins, raw = samples.get(name, ([["B", 6]], {}))
-        if spec.category == "activation":
+        if spec.category == "activation" and name not in samples:
             ins = [["B", 6]]
         params = spec.parse_params(raw)
         hand = spec.infer(ins, params)

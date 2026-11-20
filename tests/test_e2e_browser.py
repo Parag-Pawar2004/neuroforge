@@ -44,7 +44,16 @@ def _page(browser):
 
 def _studio_flow(page):
     page.wait_for_selector("#compile-status.ok", timeout=20000)
-    assert page.locator("#example-list button").count() == 6
+    assert page.locator("#example-list button").count() == 12
+    for name, block in (
+        ("gnn_node_classifier", "class GATConv"),
+        ("transformer_classifier", "class TransformerBlock"),
+        ("pinn_fourier", "class FourierFeatures"),
+        ("ode_classifier", "class ODEBlock"),
+    ):
+        page.click(f"#example-list button:text-is('{name}')")
+        page.wait_for_selector("#compile-status.ok")
+        page.wait_for_function(f"document.querySelector('#code').textContent.includes('{block}')")
     page.click("#example-list button:has-text('broken_skip')")
     page.wait_for_selector("#compile-status.bad")
     assert "NF0203" in page.inner_text("#diags .diag.error")
@@ -54,6 +63,9 @@ def _studio_flow(page):
     page.fill("#copilot-input", "small cnn for 4 classes of images")
     page.click("#btn-copilot")
     page.wait_for_function("document.querySelector('#copilot-log').textContent.includes('compiled')")
+    page.fill("#copilot-input", "graph attention network for 3 classes, 10 nodes")
+    page.click("#btn-copilot")
+    page.wait_for_function("document.querySelector('#code').textContent.includes('class GATConv')")
     page.click(".tab[data-tab=guided]")
     assert page.is_hidden("#tab-studio")
 

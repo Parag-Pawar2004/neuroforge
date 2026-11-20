@@ -5,19 +5,8 @@ from __future__ import annotations
 from neuroforge.compiler.passes.validate import topo_order
 from neuroforge.ir.schema import Graph
 from neuroforge.ops import REGISTRY
+from neuroforge.ops.preludes import PRELUDES
 from neuroforge.ops.registry import Shape, fmt_shape
-
-_ATTENTION_PRELUDE = '''
-class SelfAttention(nn.Module):
-    """Multi-head self-attention over a [B, T, D] sequence."""
-
-    def __init__(self, dim: int, heads: int) -> None:
-        super().__init__()
-        self.attn = nn.MultiheadAttention(dim, heads, batch_first=True)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.attn(x, x, x, need_weights=False)[0]
-'''
 
 
 def _format_call(template: str, mod: str, args: list[str]) -> str:
@@ -37,7 +26,7 @@ def generate_source(graph: Graph, shapes: dict[str, Shape], format_code: bool = 
     order = topo_order(graph)
     init_lines: list[str] = []
     fwd_lines: list[str] = []
-    uses_attention = False
+    preludes: set[str] = set()
 
     for nid in order:
         node = nodes[nid]
@@ -47,8 +36,8 @@ def generate_source(graph: Graph, shapes: dict[str, Shape], format_code: bool = 
         params = spec.parse_params(node.params)
         srcs = [e.src.node for e in graph.incoming(nid)]
         tpl = spec.codegen([shapes[s] for s in srcs], params)
-        if node.op == "SelfAttention":
-            uses_attention = True
+        if spec.prelude:
+            preludes.add(spec.prelude)
         if tpl.init is not None:
             init_lines.append(f"self.{nid} = {tpl.init}")
         call = _format_call(tpl.call, f"self.{nid}", srcs)
@@ -69,8 +58,8 @@ def generate_source(graph: Graph, shapes: dict[str, Shape], format_code: bool = 
         "from torch import nn",
         "",
     ]
-    if uses_attention:
-        lines.append(_ATTENTION_PRELUDE)
+    for name in sorted(preludes):
+        lines.append(PRELUDES[name])
     lines += ["", "class Model(nn.Module):", "    def __init__(self) -> None:", "        super().__init__()"]
     lines += [f"        {ln}" for ln in init_lines] or ["        pass"]
     lines += ["", f"    def forward(self, {in_args}) -> {ret_type}:"]

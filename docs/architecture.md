@@ -23,6 +23,12 @@ flowchart TB
   end
   ENG --> CORE
   ENG --> DB[("SQLite run store + artifacts")]
+  subgraph SCI["scientific ML + graphs (pure library)"]
+    PI["sciml/pinn: PDE residuals, adaptive weights, RAR, causal, L-BFGS"]; OD["sciml/ode: RK4, dopri5, adjoint, NeuralODE"]; GR["graphs/: sparse GCN/SAGE/GIN/GAT, pooling, trainers"]
+  end
+  PI -- "network = a compiled graph (templates.pinn_graph)" --> CORE
+  GR -. "same function + state dict as the dense graph ops" .- CORE
+  OD -. "ODEBlock op = fixed-step rk4 of odeint" .- CORE
 ```
 
 ## Principles
@@ -33,7 +39,9 @@ flowchart TB
   for user mistakes: inspect `result.ok`.
 * **Ops are registered once** (`ops/registry.py`) with a param schema, input arity, shape rule, `build()`, a code
   template, FLOPs, a description and a plain-English explanation. The Studio's inspector forms are generated
-  from the param JSON-schema, so adding an op is one registration.
+  from the param JSON-schema, so adding an op is one registration. Ops that need a custom module (Transformer,
+  RNN, graph layers, ODE, Fourier features) define it once as source text in `ops/preludes.py`, which the app
+  executes, the generated code embeds and the browser engine reads ([ADR 5](adr/0005-prelude-blocks.md)).
 * **Meta device is the shape engine.** Each node is built on `torch.device("meta")` and a meta tensor is pushed
   through it in topological order (zero memory/compute). The hand-written rule runs first as a precondition
   (friendly NF02xx messages) and is the fallback for ops that are not meta-compatible; a contract test asserts

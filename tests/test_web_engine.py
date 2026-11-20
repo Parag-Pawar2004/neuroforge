@@ -173,6 +173,30 @@ def broken_corpus() -> list[Graph]:
             ],
         )
     )
+
+    # advanced ops: arity, swapped graph inputs, heads, ranks, enum params
+    def two(op: str, xs: list[int], adjs: list[int], **p) -> Graph:
+        return Graph(
+            inputs=["x", "adj"],
+            outputs=["g"],
+            nodes=[N("x", "Input", shape=xs), N("adj", "Input", shape=adjs), N("g", op, **p)],
+            edges=[Edge.make("x", "g", 0), Edge.make("adj", "g", 1)],
+        )
+
+    gs.append(two("GCNConv", [5, 3], [5, 5], out_features=4))
+    gs.append(two("GCNConv", [5, 5], [5, 3], out_features=4))
+    gs.append(two("SAGEConv", [5, 3], [4, 4], out_features=2))
+    gs.append(two("GATConv", [5, 3], [5, 5], out_features=6, heads=4))
+    gs.append(chain([5, 3], [("GINConv", {"out_features": 2})]))
+    gs.append(chain([3, 6], [("TransformerBlock", {"heads": 4})]))
+    gs.append(chain([6], [("TransformerBlock", {"heads": 2})]))
+    gs.append(chain([6], [("PositionalEncoding", {})]))
+    gs.append(chain([6], [("MeanPool", {})]))
+    gs.append(chain([6], [("LSTM", {"hidden": 3})]))
+    gs.append(chain([2, 3], [("FourierFeatures", {"features": 4})]))
+    gs.append(chain([3], [("ODEBlock", {"method": "midpoint"})]))
+    gs.append(chain([3], [("ODEBlock", {"steps": 0})]))
+    gs.append(chain([3], [("Sine", {"w0": 0.0005})]))
     return gs
 
 
@@ -268,3 +292,36 @@ fs.writeFileSync({json.dumps(str(tmp_path / "houses.csv"))}, S.list[2].make());"
     assert any("signup_date" in h and "split by time" in h for h in leaky["health"])
     houses, _ = _guided_js(tmp_path / "b", tmp_path / "houses.csv", "price_k")
     assert houses["test"]["r2"] > 0.9
+
+
+COPILOT_PROMPTS = [
+    "small cnn for 4 classes of images",
+    "a transformer over 24 steps with 6 features and 3 classes",
+    "simple lstm forecaster for time series, 30 steps, 4 features",
+    "gru for a sequence of 12 timesteps",
+    "graph attention network for 7 classes, 34 nodes, 5 features",
+    "gnn for molecule graph classification with gin layers, 12 nodes",
+    "graphsage on a citation graph",
+    "physics-informed network (pinn) for a 2d heat equation",
+    "neural ode classifier with 2 features",
+    "deep residual mlp with 20 features for regression",
+]
+
+
+def test_copilot_templates_match_python():
+    from neuroforge.copilot.copilot import RuleBasedLLM
+
+    payload = {"data": site_data(), "prompts": COPILOT_PROMPTS}
+    out = subprocess.run(
+        ["node", str(ROOT / "tests" / "js" / "copilot_runner.js")],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    llm = RuleBasedLLM()
+    for prompt, js in zip(COPILOT_PROMPTS, json.loads(out.stdout), strict=True):
+        raw = llm.complete("", [{"role": "user", "content": f"request: {prompt}"}])
+        py = Graph.from_dict(json.loads(raw)["graph"])
+        assert Graph.from_dict(js) == py, prompt
+        assert compile_graph(py).ok, prompt

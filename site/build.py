@@ -24,6 +24,7 @@ def refresh_data() -> dict:
     from torch import nn
 
     from neuroforge.ops import REGISTRY
+    from neuroforge.ops.preludes import PRELUDES
 
     ops = [
         {
@@ -34,11 +35,12 @@ def refresh_data() -> dict:
             "max_inputs": s.max_inputs,
             "schema": s.json_schema(),
             "explain": s.explain,
+            "prelude": s.prelude,
         }
         for s in sorted(REGISTRY.values(), key=lambda s: (s.category, s.name))
     ]
     attrs = sorted({a for a in dir(nn.Module) + dir(nn.ModuleDict) if not a.startswith("_")})
-    data = {"ops": ops, "module_attrs": attrs}
+    data = {"ops": ops, "module_attrs": attrs, "preludes": PRELUDES}
     DATA.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
     return data
 

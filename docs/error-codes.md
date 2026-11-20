@@ -35,7 +35,8 @@ error[NF0203]: shape mismatch at Add: input 0 is [B, 128, 16, 16] but input 1 is
 | NF0202 | Kernel/pooling window does not fit the spatial size. | none |
 | NF0203 | Add/Multiply inputs have different shapes. | insert a 1×1 Conv2D (stride inferred) or Dense projection on the mismatched path |
 | NF0204 | Concat inputs differ outside the concat axis, or the axis is out of range. | none |
-| NF0205 | SelfAttention embedding size is not divisible by `heads`. | none |
+| NF0205 | The embedding size (SelfAttention, TransformerBlock) or `out_features` (GATConv) is not divisible by `heads`. | none |
+| NF0206 | A graph layer's adjacency input is not `[B, N, N]` for the `N` nodes on port 0 (often: the two inputs are swapped). | none |
 | NF0210 | Dense received a rank > 3 tensor (e.g. straight after a convolution). | insert an explicit `Flatten` |
 | NF0290 | *(warning, internal)* meta-device inference disagrees with the op's hand-written shape rule. This is a bug in an op definition; please report it. | none |
 

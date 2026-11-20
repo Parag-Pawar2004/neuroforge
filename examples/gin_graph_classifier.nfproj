@@ -1,0 +1,192 @@
+{
+  "format": "nfproj",
+  "version": 1,
+  "graph": {
+    "ir_version": 2,
+    "name": "gin_graph_classifier",
+    "inputs": [
+      "x",
+      "adj"
+    ],
+    "outputs": [
+      "head"
+    ],
+    "nodes": [
+      {
+        "id": "x",
+        "op": "Input",
+        "params": {
+          "shape": [
+            12,
+            4
+          ]
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "adj",
+        "op": "Input",
+        "params": {
+          "shape": [
+            12,
+            12
+          ]
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "gin1",
+        "op": "GINConv",
+        "params": {
+          "out_features": 32
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "gin2",
+        "op": "GINConv",
+        "params": {
+          "out_features": 32
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "sage",
+        "op": "SAGEConv",
+        "params": {
+          "out_features": 32
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "act",
+        "op": "ReLU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "readout",
+        "op": "MeanPool",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "head",
+        "op": "Dense",
+        "params": {
+          "out_features": 2
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      }
+    ],
+    "edges": [
+      {
+        "src": {
+          "node": "x",
+          "port": 0
+        },
+        "dst": {
+          "node": "gin1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "adj",
+          "port": 0
+        },
+        "dst": {
+          "node": "gin1",
+          "port": 1
+        }
+      },
+      {
+        "src": {
+          "node": "gin1",
+          "port": 0
+        },
+        "dst": {
+          "node": "gin2",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "adj",
+          "port": 0
+        },
+        "dst": {
+          "node": "gin2",
+          "port": 1
+        }
+      },
+      {
+        "src": {
+          "node": "gin2",
+          "port": 0
+        },
+        "dst": {
+          "node": "sage",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "adj",
+          "port": 0
+        },
+        "dst": {
+          "node": "sage",
+          "port": 1
+        }
+      },
+      {
+        "src": {
+          "node": "sage",
+          "port": 0
+        },
+        "dst": {
+          "node": "act",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "act",
+          "port": 0
+        },
+        "dst": {
+          "node": "readout",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "readout",
+          "port": 0
+        },
+        "dst": {
+          "node": "head",
+          "port": 0
+        }
+      }
+    ],
+    "meta": {}
+  }
+}

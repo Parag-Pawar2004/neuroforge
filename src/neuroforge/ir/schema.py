@@ -76,6 +76,18 @@ class Edge(BaseModel):
         return cls(src=PortRef(node=src, port=src_port), dst=PortRef(node=dst, port=dst_port))
 
 
+def _canonical(v: Any) -> Any:
+    """Whole-number floats hash like ints (1.0 == 1), matching the browser engine, where JSON loses the
+    distinction."""
+    if isinstance(v, float) and v.is_integer() and abs(v) < 2**53:
+        return int(v)
+    if isinstance(v, dict):
+        return {k: _canonical(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_canonical(x) for x in v]
+    return v
+
+
 class Graph(BaseModel):
     """The NeuroForge intermediate representation."""
 
@@ -134,7 +146,7 @@ class Graph(BaseModel):
             "inputs": self.inputs,
             "outputs": self.outputs,
             "nodes": sorted(
-                ({"id": n.id, "op": n.op, "params": n.params} for n in self.nodes),
+                ({"id": n.id, "op": n.op, "params": _canonical(n.params)} for n in self.nodes),
                 key=lambda d: str(d["id"]),
             ),
             "edges": sorted((e.src.node, e.src.port, e.dst.node, e.dst.port) for e in self.edges),

@@ -68,6 +68,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "GELU",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {},
@@ -82,6 +83,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "LeakyReLU",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {
@@ -104,6 +106,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "Mish",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {},
@@ -118,6 +121,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "ReLU",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {},
@@ -132,6 +136,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "SiLU",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {},
@@ -146,10 +151,33 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "Sigmoid",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {},
     "title": "_NoParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "activation",
+   "description": "sin(w0 * x): a smooth periodic activation (SIREN), good for PINNs and signals.",
+   "explain": "Sine activations are infinitely differentiable, so the second and third derivatives a physics-informed network needs stay well behaved (ReLU's second derivative is zero).",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "Sine",
+   "prelude": "Sine",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "w0": {
+      "default": 1.0,
+      "exclusiveMinimum": 0.0,
+      "title": "W0",
+      "type": "number"
+     }
+    },
+    "title": "SineParams",
     "type": "object"
    }
   },
@@ -160,10 +188,113 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "Tanh",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {},
     "title": "_NoParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "graph",
+   "description": "Graph attention layer: nodes attend to their neighbours with learned weights.",
+   "explain": "Graph attention learns how much each neighbour matters instead of weighting them equally; multiple heads look at different relations. Inputs: node features [N, F] on port 0, adjacency [N, N] on port 1.",
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "name": "GATConv",
+   "prelude": "GATConv",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "heads": {
+      "default": 4,
+      "exclusiveMinimum": 0,
+      "title": "Heads",
+      "type": "integer"
+     },
+     "out_features": {
+      "exclusiveMinimum": 0,
+      "title": "Out Features",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "out_features"
+    ],
+    "title": "GATParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "graph",
+   "description": "Graph convolution: mixes each node's features with its neighbours'.",
+   "explain": "Each node averages its neighbours' features (weighted by degree) and applies a shared linear map. Stacking 2-3 layers lets information travel 2-3 hops. Inputs: node features [N, F] on port 0, adjacency [N, N] on port 1.",
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "name": "GCNConv",
+   "prelude": "GCNConv",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "out_features": {
+      "exclusiveMinimum": 0,
+      "title": "Out Features",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "out_features"
+    ],
+    "title": "GraphConvParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "graph",
+   "description": "Graph Isomorphism layer: MLP over the node plus the sum of its neighbours.",
+   "explain": "GIN sums neighbours and passes the result through an MLP. It is as powerful as the Weisfeiler-Lehman test at telling graph structures apart, the best choice for graph classification. Inputs: node features [N, F] on port 0, adjacency [N, N] on port 1.",
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "name": "GINConv",
+   "prelude": "GINConv",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "out_features": {
+      "exclusiveMinimum": 0,
+      "title": "Out Features",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "out_features"
+    ],
+    "title": "GraphConvParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "graph",
+   "description": "GraphSAGE layer: combines a node with the mean of its neighbours.",
+   "explain": "GraphSAGE keeps a node's own features separate from the mean of its neighbours, which works well when nodes differ from their neighbourhood. Inputs: node features [N, F] on port 0, adjacency [N, N] on port 1.",
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "name": "SAGEConv",
+   "prelude": "SAGEConv",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "out_features": {
+      "exclusiveMinimum": 0,
+      "title": "Out Features",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "out_features"
+    ],
+    "title": "GraphConvParams",
     "type": "object"
    }
   },
@@ -174,6 +305,7 @@
    "max_inputs": 0,
    "min_inputs": 0,
    "name": "Input",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {
@@ -200,6 +332,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "Conv1D",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {
@@ -246,6 +379,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "Conv2D",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {
@@ -292,6 +426,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "Dense",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {
@@ -320,6 +455,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "GlobalAvgPool2D",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {},
@@ -334,6 +470,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "MaxPool2D",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {
@@ -368,6 +505,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "SelfAttention",
+   "prelude": "SelfAttention",
    "schema": {
     "additionalProperties": false,
     "properties": {
@@ -389,6 +527,7 @@
    "max_inputs": null,
    "min_inputs": 2,
    "name": "Add",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {},
@@ -403,6 +542,7 @@
    "max_inputs": null,
    "min_inputs": 2,
    "name": "Concat",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {
@@ -424,6 +564,7 @@
    "max_inputs": null,
    "min_inputs": 2,
    "name": "Multiply",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {},
@@ -438,6 +579,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "BatchNorm",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {},
@@ -452,6 +594,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "LayerNorm",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {},
@@ -466,6 +609,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "Dropout",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {
@@ -482,12 +626,199 @@
    }
   },
   {
+   "category": "sciml",
+   "description": "Maps coordinates to random sine/cosine features so networks can fit fine detail.",
+   "explain": "Plain MLPs are biased towards smooth functions ('spectral bias'). Feeding them sin/cos of random projections of the inputs lets a PINN or coordinate network learn sharp features. Larger scale = higher frequencies. The projection is fixed, not trained.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "FourierFeatures",
+   "prelude": "FourierFeatures",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "features": {
+      "default": 32,
+      "exclusiveMinimum": 0,
+      "title": "Features",
+      "type": "integer"
+     },
+     "scale": {
+      "default": 1.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Scale",
+      "type": "number"
+     }
+    },
+    "title": "FourierParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "sciml",
+   "description": "Neural ODE layer: evolves features continuously by integrating a learned vector field.",
+   "explain": "A ResNet adds a small change at each layer; a Neural ODE takes that to the limit and follows a smooth flow dh/dt = f(h). All steps share one small network, so it's deep but parameter-cheap. More steps = more accurate integration, more compute.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "ODEBlock",
+   "prelude": "ODEBlock",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "hidden": {
+      "default": 64,
+      "exclusiveMinimum": 0,
+      "title": "Hidden",
+      "type": "integer"
+     },
+     "method": {
+      "default": "rk4",
+      "enum": [
+       "rk4",
+       "euler"
+      ],
+      "title": "Method",
+      "type": "string"
+     },
+     "steps": {
+      "default": 8,
+      "exclusiveMinimum": 0,
+      "maximum": 100,
+      "title": "Steps",
+      "type": "integer"
+     }
+    },
+    "title": "ODEParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "sequence",
+   "description": "GRU recurrent layer: reads a sequence step by step, carrying a memory.",
+   "explain": "A GRU is a lighter LSTM with two gates instead of three: fewer weights, often the same accuracy. With return_sequences off it outputs only the final step, [batch, hidden].",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "GRU",
+   "prelude": "Recurrent",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "hidden": {
+      "default": 32,
+      "exclusiveMinimum": 0,
+      "title": "Hidden",
+      "type": "integer"
+     },
+     "return_sequences": {
+      "default": false,
+      "title": "Return Sequences",
+      "type": "boolean"
+     }
+    },
+    "title": "RecurrentParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "sequence",
+   "description": "LSTM recurrent layer: reads a sequence step by step, carrying a memory.",
+   "explain": "An LSTM keeps a memory cell with gates that decide what to remember and forget, so it handles long sequences better than a plain RNN. With return_sequences off it outputs only the final step, [batch, hidden].",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "LSTM",
+   "prelude": "Recurrent",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "hidden": {
+      "default": 32,
+      "exclusiveMinimum": 0,
+      "title": "Hidden",
+      "type": "integer"
+     },
+     "return_sequences": {
+      "default": false,
+      "title": "Return Sequences",
+      "type": "boolean"
+     }
+    },
+    "title": "RecurrentParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "sequence",
+   "description": "Averages over the sequence (or graph nodes): [B, T, D] -> [B, D].",
+   "explain": "Turns a whole sequence or graph into one vector by averaging every position or node, ready for a final Dense classifier. Averaging makes the result independent of node order.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "MeanPool",
+   "prelude": null,
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "_NoParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "sequence",
+   "description": "Adds fixed sine/cosine position signals so attention knows the order of the sequence.",
+   "explain": "Attention on its own treats a sequence as an unordered set. Adding a different wave pattern to every position lets the model tell position 3 from position 30. It has no trainable weights.",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "PositionalEncoding",
+   "prelude": "PositionalEncoding",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "_NoParams",
+    "type": "object"
+   }
+  },
+  {
+   "category": "sequence",
+   "description": "A full pre-norm Transformer encoder block: self-attention and an MLP, each with a skip.",
+   "explain": "The building block of GPT and BERT. Attention mixes information between positions, the MLP transforms each position, and LayerNorm plus skip connections keep deep stacks trainable. Input must be [batch, sequence, features].",
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "name": "TransformerBlock",
+   "prelude": "TransformerBlock",
+   "schema": {
+    "additionalProperties": false,
+    "properties": {
+     "dropout": {
+      "default": 0.0,
+      "exclusiveMaximum": 1.0,
+      "minimum": 0.0,
+      "title": "Dropout",
+      "type": "number"
+     },
+     "heads": {
+      "default": 4,
+      "exclusiveMinimum": 0,
+      "title": "Heads",
+      "type": "integer"
+     },
+     "mlp_ratio": {
+      "default": 4,
+      "exclusiveMinimum": 0,
+      "maximum": 8,
+      "title": "Mlp Ratio",
+      "type": "integer"
+     }
+    },
+    "title": "TransformerParams",
+    "type": "object"
+   }
+  },
+  {
    "category": "shape",
    "description": "Unrolls everything except the batch dimension into one long vector.",
    "explain": "Turns a [channels, height, width] feature map into one long list of numbers so a Dense layer can read it.",
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "Flatten",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {},
@@ -502,6 +833,7 @@
    "max_inputs": 1,
    "min_inputs": 1,
    "name": "Identity",
+   "prelude": null,
    "schema": {
     "additionalProperties": false,
     "properties": {},
@@ -509,5 +841,18 @@
     "type": "object"
    }
   }
- ]
+ ],
+ "preludes": {
+  "FourierFeatures": "\nclass FourierFeatures(nn.Module):\n    \"\"\"Random Fourier features [sin(2 pi x B), cos(2 pi x B)]: help networks fit high frequencies.\"\"\"\n\n    def __init__(self, dim: int, features: int, scale: float) -> None:\n        super().__init__()\n        self.register_buffer(\"proj\", torch.randn(dim, features) * scale)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        z = 2 * torch.pi * x @ self.proj\n        return torch.cat([torch.sin(z), torch.cos(z)], dim=-1)\n",
+  "GATConv": "\nclass GATConv(nn.Module):\n    \"\"\"Graph attention (Velickovic et al.): every node attends over its neighbours, per head.\"\"\"\n\n    def __init__(self, dim: int, out: int, heads: int) -> None:\n        super().__init__()\n        self.heads = heads\n        self.lin = nn.Linear(dim, out, bias=False)\n        self.att_src = nn.Parameter(torch.randn(heads, out // heads) * 0.1)\n        self.att_dst = nn.Parameter(torch.randn(heads, out // heads) * 0.1)\n        self.bias = nn.Parameter(torch.zeros(out))\n\n    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:\n        n = x.shape[1]\n        h = self.lin(x).reshape(x.shape[0], n, self.heads, -1)\n        src = (h * self.att_src).sum(-1)\n        dst = (h * self.att_dst).sum(-1)\n        e = nn.functional.leaky_relu(dst.unsqueeze(2) + src.unsqueeze(1), 0.2)\n        eye = torch.eye(n, dtype=adj.dtype, device=adj.device)\n        mask = (adj.clamp(min=0) + eye) > 0\n        e = e.masked_fill(~mask.unsqueeze(-1), float(\"-inf\"))\n        alpha = torch.softmax(e, dim=2)\n        out = torch.einsum(\"bijh,bjhc->bihc\", alpha, h)\n        return out.reshape(x.shape[0], n, -1) + self.bias\n",
+  "GCNConv": "\nclass GCNConv(nn.Module):\n    \"\"\"Graph convolution (Kipf & Welling): x [B, N, F], adjacency [B, N, N] -> [B, N, out].\"\"\"\n\n    def __init__(self, dim: int, out: int) -> None:\n        super().__init__()\n        self.lin = nn.Linear(dim, out, bias=False)\n        self.bias = nn.Parameter(torch.zeros(out))\n\n    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:\n        a = adj.clamp(min=0) + torch.eye(adj.shape[-1], dtype=adj.dtype, device=adj.device)\n        d = a.sum(-1).rsqrt()\n        a = d.unsqueeze(-1) * a * d.unsqueeze(-2)\n        return a @ self.lin(x) + self.bias\n",
+  "GINConv": "\nclass GINConv(nn.Module):\n    \"\"\"Graph Isomorphism Network layer: MLP((1 + eps) * x + sum of neighbours).\"\"\"\n\n    def __init__(self, dim: int, out: int) -> None:\n        super().__init__()\n        self.eps = nn.Parameter(torch.zeros(1))\n        self.mlp = nn.Sequential(nn.Linear(dim, out), nn.ReLU(), nn.Linear(out, out))\n\n    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:\n        return self.mlp((1 + self.eps) * x + adj.clamp(min=0) @ x)\n",
+  "ODEBlock": "\nclass ODEBlock(nn.Module):\n    \"\"\"Neural ODE layer: integrates dh/dt = f(h) from t=0 to t=1 with a fixed-step solver.\"\"\"\n\n    def __init__(self, dim: int, hidden: int, steps: int, method: str) -> None:\n        super().__init__()\n        self.f = nn.Sequential(nn.Linear(dim, hidden), nn.Tanh(), nn.Linear(hidden, dim))\n        self.steps = steps\n        self.method = method\n\n    def forward(self, h: torch.Tensor) -> torch.Tensor:\n        dt = 1.0 / self.steps\n        for _ in range(self.steps):\n            if self.method == \"euler\":\n                h = h + dt * self.f(h)\n            else:\n                k1 = self.f(h)\n                k2 = self.f(h + 0.5 * dt * k1)\n                k3 = self.f(h + 0.5 * dt * k2)\n                k4 = self.f(h + dt * k3)\n                h = h + dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4)\n        return h\n",
+  "PositionalEncoding": "\nclass PositionalEncoding(nn.Module):\n    \"\"\"Adds fixed sinusoidal position information to a [B, T, D] sequence.\"\"\"\n\n    def __init__(self, length: int, dim: int) -> None:\n        super().__init__()\n        pos = torch.arange(length, dtype=torch.float32).unsqueeze(1)\n        step = torch.arange(0, dim, 2, dtype=torch.float32)\n        freq = torch.exp(step * (-torch.log(torch.tensor(10000.0)) / dim))\n        pe = torch.zeros(length, dim)\n        pe[:, 0::2] = torch.sin(pos * freq)\n        pe[:, 1::2] = torch.cos(pos * freq)[:, : dim // 2]\n        self.register_buffer(\"pe\", pe.unsqueeze(0), persistent=False)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        return x + self.pe\n",
+  "Recurrent": "\nclass Recurrent(nn.Module):\n    \"\"\"LSTM or GRU over a [B, T, D] sequence; returns every step or only the last one.\"\"\"\n\n    def __init__(self, kind: str, dim: int, hidden: int, return_sequences: bool) -> None:\n        super().__init__()\n        self.rnn = (nn.LSTM if kind == \"LSTM\" else nn.GRU)(dim, hidden, batch_first=True)\n        self.return_sequences = return_sequences\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        out = self.rnn(x)[0]\n        return out if self.return_sequences else out[:, -1]\n",
+  "SAGEConv": "\nclass SAGEConv(nn.Module):\n    \"\"\"GraphSAGE (mean aggregator): combines each node with the mean of its neighbours.\"\"\"\n\n    def __init__(self, dim: int, out: int) -> None:\n        super().__init__()\n        self.lin_self = nn.Linear(dim, out)\n        self.lin_neigh = nn.Linear(dim, out, bias=False)\n\n    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:\n        a = adj.clamp(min=0)\n        mean = (a @ x) / a.sum(-1, keepdim=True).clamp(min=1)\n        return self.lin_self(x) + self.lin_neigh(mean)\n",
+  "SelfAttention": "\nclass SelfAttention(nn.Module):\n    \"\"\"Multi-head self-attention over a [B, T, D] sequence.\"\"\"\n\n    def __init__(self, dim: int, heads: int) -> None:\n        super().__init__()\n        self.attn = nn.MultiheadAttention(dim, heads, batch_first=True)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        return self.attn(x, x, x, need_weights=False)[0]\n",
+  "Sine": "\nclass Sine(nn.Module):\n    \"\"\"sin(w0 * x): the SIREN activation for smooth signals and physics-informed networks.\"\"\"\n\n    def __init__(self, w0: float) -> None:\n        super().__init__()\n        self.w0 = w0\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        return torch.sin(self.w0 * x)\n",
+  "TransformerBlock": "\nclass TransformerBlock(nn.Module):\n    \"\"\"Pre-norm Transformer encoder block (attention + MLP, both residual) over [B, T, D].\"\"\"\n\n    def __init__(self, dim: int, heads: int, mlp_ratio: int, dropout: float) -> None:\n        super().__init__()\n        self.norm1 = nn.LayerNorm(dim)\n        self.attn = nn.MultiheadAttention(dim, heads, dropout=dropout, batch_first=True)\n        self.norm2 = nn.LayerNorm(dim)\n        self.mlp = nn.Sequential(\n            nn.Linear(dim, dim * mlp_ratio),\n            nn.GELU(),\n            nn.Dropout(dropout),\n            nn.Linear(dim * mlp_ratio, dim),\n        )\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        h = self.norm1(x)\n        x = x + self.attn(h, h, h, need_weights=False)[0]\n        return x + self.mlp(self.norm2(x))\n"
+ }
 }

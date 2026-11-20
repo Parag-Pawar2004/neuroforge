@@ -21,7 +21,7 @@
 
   async function handle(path, body) {
     const url = new URL(path, "http://x"), p = url.pathname, q = url.searchParams;
-    if (p === "/api/health") return {status: "ok", version: "2.0.0", mode: "browser"};
+    if (p === "/api/health") return {status: "ok", version: "2.1.0", mode: "browser"};
     if (p === "/api/ops") return root.NF_DATA.ops;
     if (p === "/api/examples") return Object.keys(root.NF_DATA.examples).sort();
     if (p.startsWith("/api/examples/")) return root.NF_DATA.examples[decodeURIComponent(p.slice(14))] || notFound("unknown example");

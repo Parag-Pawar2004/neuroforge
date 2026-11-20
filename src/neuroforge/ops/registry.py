@@ -51,6 +51,7 @@ class OpSpec:
     explain: str = ""
     onnx_ok: bool = True
     meta_ok: bool = True
+    prelude: str | None = None  # name of a block in ops/preludes.py the generated code must define
     tags: tuple[str, ...] = field(default_factory=tuple)
 
     def parse_params(self, params: dict[str, Any]) -> Any:

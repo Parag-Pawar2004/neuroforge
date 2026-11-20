@@ -14,3 +14,4 @@ nf_data/
 nf_run/
 *.db
 .env
+runs/

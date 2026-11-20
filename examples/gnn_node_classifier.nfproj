@@ -1,0 +1,145 @@
+{
+  "format": "nfproj",
+  "version": 1,
+  "graph": {
+    "ir_version": 2,
+    "name": "gnn_node_classifier",
+    "inputs": [
+      "x",
+      "adj"
+    ],
+    "outputs": [
+      "gat"
+    ],
+    "nodes": [
+      {
+        "id": "x",
+        "op": "Input",
+        "params": {
+          "shape": [
+            20,
+            8
+          ]
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "adj",
+        "op": "Input",
+        "params": {
+          "shape": [
+            20,
+            20
+          ]
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "gcn",
+        "op": "GCNConv",
+        "params": {
+          "out_features": 32
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "act1",
+        "op": "ReLU",
+        "params": {},
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "drop",
+        "op": "Dropout",
+        "params": {
+          "p": 0.2
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      },
+      {
+        "id": "gat",
+        "op": "GATConv",
+        "params": {
+          "out_features": 4,
+          "heads": 2
+        },
+        "label": null,
+        "ui_position": null,
+        "tune": {}
+      }
+    ],
+    "edges": [
+      {
+        "src": {
+          "node": "x",
+          "port": 0
+        },
+        "dst": {
+          "node": "gcn",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "adj",
+          "port": 0
+        },
+        "dst": {
+          "node": "gcn",
+          "port": 1
+        }
+      },
+      {
+        "src": {
+          "node": "gcn",
+          "port": 0
+        },
+        "dst": {
+          "node": "act1",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "act1",
+          "port": 0
+        },
+        "dst": {
+          "node": "drop",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "drop",
+          "port": 0
+        },
+        "dst": {
+          "node": "gat",
+          "port": 0
+        }
+      },
+      {
+        "src": {
+          "node": "adj",
+          "port": 0
+        },
+        "dst": {
+          "node": "gat",
+          "port": 1
+        }
+      }
+    ],
+    "meta": {}
+  }
+}

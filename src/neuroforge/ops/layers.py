@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from torch import nn
 
+from neuroforge.ops.preludes import load_class
 from neuroforge.ops.registry import (
     CodeTemplate,
     OpSpec,
@@ -376,15 +377,7 @@ def _attn_infer(ins: list[Shape], p: AttnParams) -> Shape:
     return list(s)
 
 
-class SelfAttention(nn.Module):
-    """Multi-head self-attention over a [B, T, D] sequence."""
-
-    def __init__(self, dim: int, heads: int) -> None:
-        super().__init__()
-        self.attn = nn.MultiheadAttention(dim, heads, batch_first=True)
-
-    def forward(self, x):  # type: ignore[no-untyped-def]
-        return self.attn(x, x, x, need_weights=False)[0]
+SelfAttention = load_class("SelfAttention")
 
 
 register(
@@ -405,7 +398,7 @@ register(
         explain="Attention lets each element of a sequence decide which other elements matter "
         "to it. Input must be [batch, sequence, features].",
         onnx_ok=True,
-        tags=("needs_prelude",),
+        prelude="SelfAttention",
     )
 )
 
