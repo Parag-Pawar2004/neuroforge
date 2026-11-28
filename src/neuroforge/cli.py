@@ -1,4 +1,4 @@
-"""``neuroforge`` command line: compile, export, explain, ops, guided, pinn, ode, gnn, serve."""
+"""``neuroforge`` command line: compile, export, explain, ops, guided, research, pinn, ode, gnn, serve."""
 
 from __future__ import annotations
 
@@ -198,6 +198,83 @@ def cmd_gnn(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_research(args: argparse.Namespace) -> int:
+    import io
+
+    import polars as pl
+
+    from neuroforge.agents import AutoResearch
+    from neuroforge.copilot import default_llm
+    from neuroforge.data.ingest import read_table
+
+    if args.sample:
+        from neuroforge.text.datasets import glyphic_translation, support_tickets
+
+        text = glyphic_translation(2400, as_csv=True) if args.sample == "glyphic" else support_tickets(1200)
+        df = pl.read_csv(io.StringIO(str(text)))
+        name = f"{args.sample}_sample.csv"
+    elif args.data:
+        df, name = read_table(args.data), Path(args.data).name
+    else:
+        print("give a data file or --sample glyphic|tickets")
+        return 2
+    sources = ["playbook", "arxiv", "openalex", "semantic_scholar"] if args.web else []
+    sources += [s for s in (args.sources or "").split(",") if s and s not in sources]
+    if "playbook" not in sources:
+        sources.insert(0, "playbook")
+    marks = {
+        "analyst": "🔎",
+        "research": "📚",
+        "planner": "🧭",
+        "experimenter": "🧪",
+        "critic": "🤔",
+        "ensembler": "🤝",
+        "evaluator": "✅",
+    }
+
+    def ev(e: dict) -> None:  # type: ignore[type-arg]
+        st = e.get("stage")
+        if st == "thought":
+            print(f"{marks.get(e['agent'], '•')} [{e['agent']}] {e['text']}", flush=True)
+        elif st == "research" and e.get("status") in ("found", "error"):
+            print(
+                f"   {e['agent']}: {e.get('count', 0)} results for '{e.get('query')}'"
+                if e["status"] == "found"
+                else f"   {e['agent']}: unavailable ({e.get('message', '')[:90]})",
+                flush=True,
+            )
+        elif st == "experiment" and e.get("status") == "running":
+            print(f"   ▶ {e['label']} (budget {e['budget_s']}s)", flush=True)
+        elif st == "experiment" and e.get("status") in ("ok", "failed"):
+            print(
+                f"     {e['status']}: validation {e.get('primary')!s:.8} in {e.get('seconds')}s {e.get('error', '')}",
+                flush=True,
+            )
+
+    llm = default_llm() if args.llm else None
+    rep = AutoResearch(
+        df,
+        name=name,
+        target=args.target,
+        task=args.task,
+        source=args.source,
+        sources=sources,
+        budget_s=args.budget,
+        max_rounds=args.rounds,
+        seed=args.seed,
+        llm=llm,
+        on_event=ev,
+        out_dir=args.out,
+    ).run()
+    f = rep.final
+    print(
+        f"\nfinal system: {f['system']} · test {f['metric']} {f['test'][f['metric']]:.4g}"
+        + (f" · baseline {f['baseline']['test'][f['metric']]:.4g}" if "baseline" in f else "")
+    )
+    print(f"report: {Path(args.out) / 'REPORT.md'}")
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -225,6 +302,27 @@ def main(argv: list[str] | None = None) -> int:
     x = sub.add_parser("explain", help="plain-English explanation of an op")
     x.add_argument("op")
     x.set_defaults(fn=cmd_explain)
+
+    rs = sub.add_parser(
+        "research", help="agents analyse the data, research what works, experiment, ensemble, report"
+    )
+    rs.add_argument("data", nargs="?", help="CSV/TSV/Parquet file")
+    rs.add_argument("--sample", choices=["glyphic", "tickets"], help="use a built-in synthetic dataset")
+    rs.add_argument("--target", help="column to predict (translation: the column to translate into)")
+    rs.add_argument(
+        "--task", choices=["binary", "multiclass", "regression", "text_classification", "translation"]
+    )
+    rs.add_argument("--source", help="translation: the column to translate from")
+    rs.add_argument("--web", action="store_true", help="also search arXiv, OpenAlex and Semantic Scholar")
+    rs.add_argument("--sources", default="", help="comma list, e.g. claude_web (needs ANTHROPIC_API_KEY)")
+    rs.add_argument(
+        "--llm", action="store_true", help="add Claude as a second critic (needs ANTHROPIC_API_KEY)"
+    )
+    rs.add_argument("--budget", type=float, default=600, help="total seconds")
+    rs.add_argument("--rounds", type=int, default=3)
+    rs.add_argument("--seed", type=int, default=0)
+    rs.add_argument("--out", default="runs/research")
+    rs.set_defaults(fn=cmd_research)
 
     o = sub.add_parser("ops", help="list every op, grouped by category")
     o.set_defaults(fn=cmd_ops)

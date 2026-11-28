@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.2.0
+
+### Added
+- **AutoResearch agents** (`neuroforge.agents`, `neuroforge research`, Research tab):
+  - an analyst (modality, task and column detection);
+  - parallel research agents: a curated offline knowledge base with 27 findings, arXiv, OpenAlex, Semantic Scholar and
+    Claude web search;
+  - a planner with cited rationale;
+  - an experimenter for tabular, text classification and translation;
+  - a critic (rules plus an optional Claude critic, validated);
+  - an ensembler (greedy ensemble selection, MBR consensus);
+  - a single test-time evaluator;
+  - a Markdown/JSON report with references.
+- **Translation and text** (`neuroforge.text`):
+  - chrF++/BLEU/geometric-mean metrics that match sacreBLEU exactly;
+  - character and lossless BPE tokenizers;
+  - a Transformer encoder-decoder with epsilon sampling and checkpoint averaging;
+  - MBR consensus ensembles and a translation-memory baseline;
+  - synthetic datasets (Glyphic translation, support tickets).
+- Server API: `/api/research` (start, events over WebSocket or polling, plan approval, cancel, files),
+  `/api/datasets/{id}/card` and `/api/research/sources`.
+- Interface:
+  - a Research tab (agent pipeline, live thoughts, evidence cards, technique scores, plan review, leaderboard chart,
+    report tiles and Markdown);
+  - a Studio toolbar with undo/redo, tidy layout and fit;
+  - drag-and-drop from the palette, palette search, duplicate and autosave/restore;
+  - CSV drop zones;
+  - toasts and friendly errors, request timeouts and retries;
+  - a light/dark theme, a keyboard-shortcut overlay, a first-visit welcome, responsive layouts and accessibility labels.
+- Browser demo: the agents run in the browser (identical plans to Python, tested), with tabular experiments and greedy
+  ensemble selection.
+- `benchmarks/run_research_benchmarks.py` with `AGENTS_RESULTS.md`; `docs/research-agents.md`; ADR 6.
+
+### Fixed
+- Epsilon sampling no longer fails when every token falls below the threshold (the top token is always kept).
+
 ## 2.1.0
 
 ### Added

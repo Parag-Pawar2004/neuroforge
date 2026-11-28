@@ -9,6 +9,18 @@ physics-informed neural networks (PINNs)**. Every one is a compiler op with shap
 comes with a pure-PyTorch toolkit (adaptive ODE solvers with adjoints, a PINN trainer, sparse message passing) and an
 honest baseline.
 
+**New in 2.2: AutoResearch.** Drop in a dataset, and a team of agents takes it from there:
+- an analyst works out the task;
+- research agents read the literature in parallel (offline knowledge base, arXiv, OpenAlex, Semantic Scholar, Claude
+  web search);
+- a planner turns the evidence into experiments;
+- a critic reflects on each round and proposes the next;
+- an ensembler combines the best models, including **MBR consensus ensembles** of translation Transformers, the recipe
+  that won Kaggle's Akkadian challenge;
+- an evaluator writes a cited report against an honest baseline.
+
+[docs/research-agents.md](docs/research-agents.md) has the details.
+
 ```
 error[NF0203]: shape mismatch at Add: input 0 is [B, 16, 16, 16] but input 1 is [B, 3, 32, 32] (node "skip_merge")
   ├─ input 0 from "conv3": [B, 16, 16, 16]
@@ -36,12 +48,22 @@ neuroforge compile examples/broken_skip.nfproj           # see the diagnostic ab
 neuroforge compile examples/resnet_small.nfproj --emit py
 neuroforge export  examples/resnet_small.nfproj --out out/   # .py .safetensors .pt2 .onnx + equivalence check
 neuroforge guided  data.csv --target churned --out run1/     # CSV -> trained, explained, deployable model
+neuroforge research data.csv --web --budget 600          # agents: analyse, research, plan, experiment, ensemble, report
+neuroforge research --sample glyphic --web               # translation: Transformers + MBR consensus ensemble
 neuroforge pinn inverse_oscillator                       # PINN: learn a damping ratio from 40 noisy points
 neuroforge ode lotka_volterra                            # Neural ODE: learn predator-prey dynamics, forecast ahead
 neuroforge gnn community --layer gat                     # GNN vs an edge-blind MLP baseline
 neuroforge ops                                           # every op, grouped by category
 docker compose up                     # same server in a container (set ANTHROPIC_API_KEY for the Claude copilot)
 ```
+
+**The interface** has four tabs:
+- **Studio:** drag-and-drop canvas, palette search, undo/redo, autosave, shortcuts (press `?`).
+- **Guided:** CSV to a trained, explained model.
+- **Research:** live agent timeline, evidence cards, technique scoreboard, plan review, leaderboard and report.
+- **Runs:** compare finished runs.
+
+It also offers a light/dark theme, toasts in place of silent failures, and keyboard and screen-reader friendly controls.
 
 ## What is in the box
 
@@ -62,6 +84,8 @@ docker compose up                     # same server in a container (set ANTHROPI
 | **Understanding** | Plain-English "what is this?" for every op, confusion/calibration sentences, bootstrap confidence intervals, Captum Integrated-Gradients feature importance, auto-generated **model card** |
 | **Tuning** | Optuna (TPE + median pruner) over any param marked `tune` on a node, plus lr / weight decay; importances |
 | **Delivery** | One-click FastAPI + Dockerfile + ONNX + preprocessing bundle with schema validation and a simple drift warning; `.nfproj` sharing |
+| **AutoResearch agents** | `neuroforge.agents`: an analyst, parallel research agents, a planner, an experimenter, a critic (rules + optional Claude, validated), an ensembler (greedy ensemble selection / MBR consensus) and a single test-time evaluator. Typed hand-offs, a wall-clock budget, a cited Markdown/JSON report, plan approval in the UI and a browser port tested to make identical plans ([docs/research-agents.md](docs/research-agents.md), [ADR 6](docs/adr/0006-agentic-research.md)) |
+| **Translation & text** | `neuroforge.text`: Transformer encoder-decoder (char/BPE), label smoothing, checkpoint averaging, epsilon sampling, MBR consensus, translation-memory baseline; chrF++/BLEU tested to match sacreBLEU exactly; TF-IDF / NB-SVM text classifiers |
 | **Copilot** | Sentence → graph/patch (CNN, MLP, Transformer, LSTM/GRU, GNN, Neural ODE, PINN templates). The compiler validates every proposal and feeds diagnostics back for up to 3 retries ([ADR 4](docs/adr/0004-compiler-guards-the-llm.md)). Claude via `ANTHROPIC_API_KEY`, or an offline rule-based fallback |
 | **Experiments** | SQLite run store: IR snapshot + hash, dataset fingerprint, config, seed, git commit, per-epoch history; run comparison with graph/config diff |
 | **UI** | Dependency-free SVG canvas (drag, wire, pan/zoom/fit, live shapes, inline diagnostics with *Apply fix*, generated-code pane, copilot box) and a Guided wizard with sample datasets, live loss curves, an update-ratio heatmap and a traffic light; tested in Chrome with Playwright |
@@ -71,7 +95,9 @@ docker compose up                     # same server in a container (set ANTHROPI
 
 | Claim | Result | How |
 |---|---|---|
-| Test suite | **119 tests pass (117 unit/integration + 2 real-browser), 93 % line coverage**, ruff + mypy clean | `pytest --cov=neuroforge` |
+| Test suite | **141 tests pass (139 unit/integration + 2 real-browser), 93 % line coverage**, ruff + mypy clean | `pytest --cov=neuroforge` |
+| Translation metrics = sacreBLEU | chrF++, BLEU and sentence chrF++ identical (|Δ| ≤ 1e-9) on random corpora | `pytest tests/test_agents.py -k sacrebleu` |
+| Browser agents = Python agents | same dataset card, queries, evidence ranking, technique scores and plan (incl. every rationale sentence) on 6 datasets | `pytest tests/test_agents.py -k browser` |
 | Random valid graphs compile and meta-inferred shapes equal the real forward pass | **1,500 / 1,500** Hypothesis graphs across six families: MLP, CNN, attention, Transformer/RNN/ODE sequences, GNNs, PINN-style sine/Fourier nets | `NF_FUZZ_EXAMPLES=1500 pytest tests/test_compiler.py -k fuzz_valid` |
 | Triple equivalence (in-app = generated `.py` = `torch.export` = ONNX, max \|Δ\| ≤ 1e-5, batch sizes 1 and 5) | **100 / 100** random graphs (all six families) + all 11 example projects | `NF_FUZZ_EXAMPLES=100 pytest tests/test_codegen.py -k fuzz_triple` |
 | Browser engine = Python compiler | Shapes, diagnostics, params, FLOPs and generated code identical on every example, 35 broken or edge-case graphs and 150 random graphs; Copilot templates identical | `pytest tests/test_web_engine.py` |
@@ -114,6 +140,23 @@ Full tables and method notes: [benchmarks/SCIML_RESULTS.md](benchmarks/SCIML_RES
 The last row is the honest one: with structural encodings the edge-blind MLP nearly ties GIN. The encoding carries the
 signal, and the benchmark says so rather than claiming a GNN win.
 
+### Benchmarks: AutoResearch agents (CPU, live arXiv + OpenAlex research)
+
+[benchmarks/AGENTS_RESULTS.md](benchmarks/AGENTS_RESULTS.md) has the full table and every critic decision
+(`python benchmarks/run_research_benchmarks.py`); [benchmarks/MBR_RESULTS.md](benchmarks/MBR_RESULTS.md) has the
+consensus ablation.
+
+| task | final system (test) | best single | baseline | what the agents did |
+|---|---|---|---|---|
+| Glyphic → English, **low-resource** (1,100 pairs) | **89.5** geo-mean (**MBR consensus**) | 86.2 | 56.1 (translation memory) | read the MT/Akkadian evidence, compared tokenisations, regularised an overfitting model, added seeds, dropped a weak voter, and **adopted the consensus because it won on validation** |
+| Glyphic → English (2,400 pairs) | 99.9 (single) | 99.9 | 56.9 | same plan; a single model was already near-perfect, so the consensus (98.2 on validation) was correctly *not* used |
+| churn (tabular, 3,000 rows) | 0.722 accuracy | 0.722 (regularised GBDT) | 0.716 (linear) | the critic shrank overfitting trees and nets; the ensemble didn't beat the best single model |
+| support tickets (text) | 0.994 | 0.994 | 0.994 (TF-IDF + LR) | the baseline was already near-perfect, and the report says so |
+
+Consensus ablation (800 training pairs, four seeds): best single model 61.4 → **MBR over greedy + epsilon samples 66.5**
+(+5.0); MBR over greedy outputs only: 60.9. The Glyphic corpus is synthetic, so the absolute scores are far above what
+from-scratch models reach on real Akkadian.
+
 ## Layout
 
 ```
@@ -122,11 +165,13 @@ src/neuroforge/
   data/ engine/ report/          # profiling, leakage guards, trainer, telemetry, advisor, HPO, model card, serve generator
   sciml/                         # PINNs (pinn.py), ODE solvers + adjoint + Neural ODEs (ode.py), run artifacts
   graphs/                        # sparse message passing, GNN models, datasets, trainers
+  agents/                        # AutoResearch: analyst, researchers, planner, experimenter, critic, orchestrator, playbook.json
+  text/                          # translation + text: metrics (chrF++/BLEU), tokenizers, seq2seq, MBR, synthetic datasets
   copilot/ recommender.py templates.py guided.py store.py cli.py
   server/                        # FastAPI app, job manager, WebSocket telemetry
-web/                             # Studio + Guided UI (index.html, app.js, style.css) and the JS compiler port
+web/                             # UI (index.html, app.js, research_ui.js, ux.js, style.css), JS compiler port, browser agents
 examples/*.nfproj                # MLPs, CNN, ResNet-ish, attention, Transformer, LSTM, GCN+GAT, GIN, PINN, Neural ODE, a broken skip
-tests/  benchmarks/  docs/       # property-based + golden + parity + e2e tests, benchmarks, architecture, error codes, 5 ADRs
+tests/  benchmarks/  docs/       # property-based + golden + parity + e2e tests, benchmarks, architecture, error codes, 6 ADRs
 ```
 
 ## Honest limitations
@@ -146,7 +191,11 @@ tests/  benchmarks/  docs/       # property-based + golden + parity + e2e tests,
 * **PINNs are CPU-benchmarked on textbook problems.** For these, classical solvers are faster and more accurate; the
   inverse problem is where a PINN earns its keep. Burgers needs a long L-BFGS phase (see [docs/scientific-ml.md](docs/scientific-ml.md)).
 * The browser demo compiles and generates code for every op, but trains only MLPs; PINN, Neural ODE and GNN training run
-  in Python (CLI or API).
+  in Python (CLI or API). Its Research tab plans every task but runs experiments only for tabular data.
+* **AutoResearch trains CPU-sized models from scratch.** It *recommends* fine-tuning pretrained models (ByT5, BERT) when
+  the evidence points there, but doesn't download or run them. On real low-resource corpora (e.g. Akkadian), expect a
+  large gap to fine-tuned ByT5 ensembles. Live research results change over time; the offline knowledge base keeps runs
+  reproducible.
 * ONNX models over 2 GB keep an external-data file; everything else is exported self-contained.
 
 ## License

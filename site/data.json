@@ -842,6 +842,910 @@
    }
   }
  ],
+ "playbook": {
+  "findings": [
+   {
+    "applies_to": [
+     "tabular"
+    ],
+    "authors": "Grinsztajn, Oyallon, Varoquaux",
+    "finding": "On medium-sized tabular benchmarks, tree ensembles (gradient boosting, random forests) beat neural networks; neural nets are hurt by uninformative features and irregular target functions.",
+    "id": "grinsztajn2022",
+    "tags": [
+     "classification",
+     "regression"
+    ],
+    "techniques": [
+     "gbdt",
+     "random_forest",
+     "mlp"
+    ],
+    "title": "Why do tree-based models still outperform deep learning on typical tabular data?",
+    "url": "https://arxiv.org/abs/2207.08815",
+    "venue": "NeurIPS Datasets and Benchmarks",
+    "year": 2022
+   },
+   {
+    "applies_to": [
+     "tabular"
+    ],
+    "authors": "Gorishniy, Rubachev, Khrulkov, Babenko",
+    "finding": "A ResNet-like MLP is a strong, simple deep baseline for tabular data; no deep model dominates gradient boosting across datasets.",
+    "id": "gorishniy2021",
+    "tags": [
+     "classification",
+     "regression"
+    ],
+    "techniques": [
+     "resnet_mlp",
+     "mlp",
+     "gbdt"
+    ],
+    "title": "Revisiting Deep Learning Models for Tabular Data",
+    "url": "https://arxiv.org/abs/2106.11959",
+    "venue": "NeurIPS",
+    "year": 2021
+   },
+   {
+    "applies_to": [
+     "tabular"
+    ],
+    "authors": "Shwartz-Ziv, Armon",
+    "finding": "XGBoost outperformed recent deep tabular models on datasets they were not tuned on, and an ensemble of deep models with XGBoost did best of all.",
+    "id": "shwartz2022",
+    "tags": [
+     "classification",
+     "regression"
+    ],
+    "techniques": [
+     "gbdt",
+     "ensemble_selection",
+     "mlp"
+    ],
+    "title": "Tabular data: Deep learning is not all you need",
+    "url": "https://arxiv.org/abs/2106.03253",
+    "venue": "Information Fusion",
+    "year": 2022
+   },
+   {
+    "applies_to": [
+     "tabular"
+    ],
+    "authors": "Kadra, Lindauer, Hutter, Grabocka",
+    "finding": "Plain MLPs with a well-chosen combination of regularisation techniques (a 'regularisation cocktail') become competitive with gradient boosting.",
+    "id": "kadra2021",
+    "tags": [
+     "classification",
+     "regression"
+    ],
+    "techniques": [
+     "mlp",
+     "regularization"
+    ],
+    "title": "Well-tuned Simple Nets Excel on Tabular Datasets",
+    "url": "https://arxiv.org/abs/2106.11189",
+    "venue": "NeurIPS",
+    "year": 2021
+   },
+   {
+    "applies_to": [
+     "tabular"
+    ],
+    "authors": "Erickson et al.",
+    "finding": "Multi-layer stack ensembling of diverse models (trees, neural nets, linear) was more accurate than tuning any single model family.",
+    "id": "erickson2020",
+    "tags": [
+     "classification",
+     "regression"
+    ],
+    "techniques": [
+     "stacking",
+     "ensemble_selection",
+     "gbdt",
+     "mlp"
+    ],
+    "title": "AutoGluon-Tabular: Robust and Accurate AutoML for Structured Data",
+    "url": "https://arxiv.org/abs/2003.06505",
+    "venue": "arXiv",
+    "year": 2020
+   },
+   {
+    "applies_to": [
+     "tabular",
+     "text"
+    ],
+    "authors": "Caruana, Niculescu-Mizil, Crew, Ksikes",
+    "finding": "Greedy forward selection (with replacement) of models from a library, optimising the validation metric directly, builds ensembles that beat the best single model.",
+    "id": "caruana2004",
+    "tags": [
+     "classification",
+     "regression"
+    ],
+    "techniques": [
+     "ensemble_selection"
+    ],
+    "title": "Ensemble Selection from Libraries of Models",
+    "url": "https://doi.org/10.1145/1015330.1015432",
+    "venue": "ICML",
+    "year": 2004
+   },
+   {
+    "applies_to": [
+     "tabular",
+     "text"
+    ],
+    "authors": "Wolpert",
+    "finding": "Training a second-level model on the predictions of first-level models can reduce generalisation error beyond any single model.",
+    "id": "wolpert1992",
+    "tags": [
+     "classification",
+     "regression"
+    ],
+    "techniques": [
+     "stacking"
+    ],
+    "title": "Stacked Generalization",
+    "url": "https://doi.org/10.1016/S0893-6080(05)80023-1",
+    "venue": "Neural Networks 5(2)",
+    "year": 1992
+   },
+   {
+    "applies_to": [
+     "tabular",
+     "text",
+     "translation"
+    ],
+    "authors": "Lakshminarayanan, Pritzel, Blundell",
+    "finding": "Averaging independently trained networks (different random seeds) improves accuracy and calibration over a single network.",
+    "id": "lakshminarayanan2017",
+    "tags": [
+     "classification",
+     "regression",
+     "translation"
+    ],
+    "techniques": [
+     "deep_ensemble"
+    ],
+    "title": "Simple and Scalable Predictive Uncertainty Estimation using Deep Ensembles",
+    "url": "https://arxiv.org/abs/1612.01474",
+    "venue": "NeurIPS",
+    "year": 2017
+   },
+   {
+    "applies_to": [
+     "tabular",
+     "text"
+    ],
+    "authors": "He, Garcia",
+    "finding": "With skewed classes, cost-sensitive learning (class weights) or resampling, and metrics beyond accuracy, are needed to avoid models that ignore the minority class.",
+    "id": "he2009",
+    "tags": [
+     "imbalanced",
+     "classification"
+    ],
+    "techniques": [
+     "class_weighting"
+    ],
+    "title": "Learning from Imbalanced Data",
+    "url": "https://doi.org/10.1109/TKDE.2008.239",
+    "venue": "IEEE TKDE",
+    "year": 2009
+   },
+   {
+    "applies_to": [
+     "tabular"
+    ],
+    "authors": "Bergmeir, Benitez",
+    "finding": "For temporal data the evaluation must respect time order (train on the past, validate on the future), otherwise estimates are optimistic.",
+    "id": "bergmeir2012",
+    "tags": [
+     "time_series"
+    ],
+    "techniques": [
+     "time_split"
+    ],
+    "title": "On the use of cross-validation for time series predictor evaluation",
+    "url": "https://doi.org/10.1016/j.ins.2011.12.028",
+    "venue": "Information Sciences",
+    "year": 2012
+   },
+   {
+    "applies_to": [
+     "tabular"
+    ],
+    "authors": "Makridakis, Spiliotis, Assimakopoulos",
+    "finding": "Top M5 forecasting methods were mostly gradient-boosted trees (LightGBM) on engineered lag/rolling features, typically ensembled.",
+    "id": "makridakis2022",
+    "tags": [
+     "time_series"
+    ],
+    "techniques": [
+     "gbdt",
+     "lag_features",
+     "ensemble_selection"
+    ],
+    "title": "M5 accuracy competition: Results, findings, and conclusions",
+    "url": "https://doi.org/10.1016/j.ijforecast.2021.11.013",
+    "venue": "International Journal of Forecasting",
+    "year": 2022
+   },
+   {
+    "applies_to": [
+     "text"
+    ],
+    "authors": "Wang, Manning",
+    "finding": "Linear models on word uni/bigrams, especially with Naive-Bayes log-count-ratio features (NB-SVM), are strong baselines for short-text classification.",
+    "id": "wang2012",
+    "tags": [
+     "text_classification"
+    ],
+    "techniques": [
+     "tfidf_linear",
+     "nbsvm"
+    ],
+    "title": "Baselines and Bigrams: Simple, Good Sentiment and Topic Classification",
+    "url": "https://aclanthology.org/P12-2018/",
+    "venue": "ACL",
+    "year": 2012
+   },
+   {
+    "applies_to": [
+     "text"
+    ],
+    "authors": "Joulin, Grave, Bojanowski, Mikolov",
+    "finding": "A linear bag-of-n-grams classifier (fastText) is often on par with deep networks for text classification while training in seconds.",
+    "id": "joulin2016",
+    "tags": [
+     "text_classification"
+    ],
+    "techniques": [
+     "tfidf_linear",
+     "linear"
+    ],
+    "title": "Bag of Tricks for Efficient Text Classification",
+    "url": "https://arxiv.org/abs/1607.01759",
+    "venue": "EACL 2017",
+    "year": 2016
+   },
+   {
+    "applies_to": [
+     "text"
+    ],
+    "authors": "Bojanowski, Grave, Joulin, Mikolov",
+    "finding": "Character n-grams let models represent rare and misspelled words, which helps on noisy user text.",
+    "id": "bojanowski2017",
+    "tags": [
+     "text_classification"
+    ],
+    "techniques": [
+     "char_ngrams"
+    ],
+    "title": "Enriching Word Vectors with Subword Information",
+    "url": "https://arxiv.org/abs/1607.04606",
+    "venue": "TACL",
+    "year": 2017
+   },
+   {
+    "applies_to": [
+     "text"
+    ],
+    "authors": "Devlin, Chang, Lee, Toutanova",
+    "finding": "Fine-tuning a pretrained Transformer gives state-of-the-art text classification when labelled data is limited, at much higher compute cost.",
+    "id": "devlin2019",
+    "tags": [
+     "text_classification"
+    ],
+    "techniques": [
+     "pretrained_transformer"
+    ],
+    "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+    "url": "https://arxiv.org/abs/1810.04805",
+    "venue": "NAACL",
+    "year": 2019
+   },
+   {
+    "applies_to": [
+     "translation"
+    ],
+    "authors": "Gutherz, Gordin, Saenz, Levy, Berant",
+    "finding": "Neural MT translates Akkadian both from cuneiform Unicode and from transliteration into English; formulaic genres translate best, long literary texts worst.",
+    "id": "gutherz2023",
+    "tags": [
+     "akkadian",
+     "low_resource",
+     "transliteration",
+     "ancient_language"
+    ],
+    "techniques": [
+     "transformer_seq2seq"
+    ],
+    "title": "Translating Akkadian to English with neural machine translation",
+    "url": "https://doi.org/10.1093/pnasnexus/pgad096",
+    "venue": "PNAS Nexus 2(5)",
+    "year": 2023
+   },
+   {
+    "applies_to": [
+     "translation"
+    ],
+    "authors": "jovyan (Substack write-up)",
+    "finding": "Top teams converged on byte-level ByT5 models, ensembles of several models with MBR/consensus selection over beam and sampled candidates, and heavy data construction; the score was the geometric mean of BLEU and chrF++.",
+    "id": "deeppast2026",
+    "tags": [
+     "akkadian",
+     "low_resource",
+     "transliteration",
+     "ancient_language",
+     "kaggle"
+    ],
+    "techniques": [
+     "byte_level",
+     "mbr_consensus",
+     "deep_ensemble",
+     "pretrained_transformer",
+     "data_curation",
+     "checkpoint_averaging",
+     "back_translation"
+    ],
+    "title": "Deep Past Challenge: Lessons from Kaggle's Akkadian-to-English Translation Competition",
+    "url": "https://jovyan.substack.com/p/deep-past-challenge-lessons-from",
+    "venue": "Substack",
+    "year": 2026
+   },
+   {
+    "applies_to": [
+     "translation"
+    ],
+    "authors": "La Rosa, Choi, Siu",
+    "finding": "Under a shared recipe, several popular preprocessing interventions hurt a 580M-parameter model; gains should be checked across seeds before they are believed.",
+    "id": "larosa2026",
+    "tags": [
+     "akkadian",
+     "low_resource",
+     "ancient_language"
+    ],
+    "techniques": [
+     "data_curation",
+     "deep_ensemble"
+    ],
+    "title": "What Improves Akkadian Machine Translation, and What Only Seems To?",
+    "url": "https://aclanthology.org/2026.mrl-1.11/",
+    "venue": "MRL Workshop 2026",
+    "year": 2026
+   },
+   {
+    "applies_to": [
+     "translation",
+     "text"
+    ],
+    "authors": "Xue et al.",
+    "finding": "Byte-level models are competitive with subword models and more robust to noise, misspellings and unusual orthography.",
+    "id": "xue2022",
+    "tags": [
+     "low_resource",
+     "transliteration",
+     "noisy_text"
+    ],
+    "techniques": [
+     "byte_level",
+     "pretrained_transformer"
+    ],
+    "title": "ByT5: Towards a token-free future with pre-trained byte-to-byte models",
+    "url": "https://arxiv.org/abs/2105.13626",
+    "venue": "TACL",
+    "year": 2022
+   },
+   {
+    "applies_to": [
+     "translation"
+    ],
+    "authors": "Kumar, Byrne",
+    "finding": "Choosing the candidate translation with the lowest expected loss against the other candidates (MBR) improves the evaluation metric over picking the most probable one.",
+    "id": "kumar2004",
+    "tags": [
+     "translation"
+    ],
+    "techniques": [
+     "mbr_consensus"
+    ],
+    "title": "Minimum Bayes-Risk Decoding for Statistical Machine Translation",
+    "url": "https://aclanthology.org/N04-1022/",
+    "venue": "HLT-NAACL",
+    "year": 2004
+   },
+   {
+    "applies_to": [
+     "translation"
+    ],
+    "authors": "Freitag et al.",
+    "finding": "MBR decoding with a strong utility metric gives translations that human raters prefer over beam search.",
+    "id": "freitag2022",
+    "tags": [
+     "translation"
+    ],
+    "techniques": [
+     "mbr_consensus"
+    ],
+    "title": "High Quality Rather than High Model Probability: Minimum Bayes Risk Decoding with Neural Metrics",
+    "url": "https://arxiv.org/abs/2111.09388",
+    "venue": "TACL",
+    "year": 2022
+   },
+   {
+    "applies_to": [
+     "translation"
+    ],
+    "authors": "Freitag, Ghorbani, Fernandes",
+    "finding": "Epsilon sampling (discard tokens below a probability threshold, then sample) produces better MBR candidate pools than beam search or plain sampling.",
+    "id": "freitag2023",
+    "tags": [
+     "translation"
+    ],
+    "techniques": [
+     "epsilon_sampling",
+     "mbr_consensus"
+    ],
+    "title": "Epsilon Sampling Rocks: Investigating Sampling Strategies for Minimum Bayes Risk Decoding for Machine Translation",
+    "url": "https://arxiv.org/abs/2305.09860",
+    "venue": "Findings of EMNLP",
+    "year": 2023
+   },
+   {
+    "applies_to": [
+     "translation"
+    ],
+    "authors": "Sennrich, Haddow, Birch",
+    "finding": "Back-translating target-language monolingual text into synthetic source sentences adds useful training pairs, especially in low-resource settings.",
+    "id": "sennrich2016",
+    "tags": [
+     "low_resource",
+     "translation"
+    ],
+    "techniques": [
+     "back_translation"
+    ],
+    "title": "Improving Neural Machine Translation Models with Monolingual Data",
+    "url": "https://arxiv.org/abs/1511.06709",
+    "venue": "ACL",
+    "year": 2016
+   },
+   {
+    "applies_to": [
+     "translation"
+    ],
+    "authors": "Popovic",
+    "finding": "Adding word uni/bigrams to character n-gram F-score improves correlation with human judgement; chrF-style metrics suit morphologically rich languages.",
+    "id": "popovic2017",
+    "tags": [
+     "translation",
+     "evaluation"
+    ],
+    "techniques": [
+     "mbr_consensus"
+    ],
+    "title": "chrF++: words helping character n-grams",
+    "url": "https://aclanthology.org/W17-4770/",
+    "venue": "WMT",
+    "year": 2017
+   },
+   {
+    "applies_to": [
+     "translation"
+    ],
+    "authors": "Vaswani et al.",
+    "finding": "The Transformer encoder-decoder with label smoothing and checkpoint averaging set the standard recipe for neural machine translation.",
+    "id": "vaswani2017",
+    "tags": [
+     "translation"
+    ],
+    "techniques": [
+     "transformer_seq2seq",
+     "label_smoothing",
+     "checkpoint_averaging"
+    ],
+    "title": "Attention Is All You Need",
+    "url": "https://arxiv.org/abs/1706.03762",
+    "venue": "NeurIPS",
+    "year": 2017
+   },
+   {
+    "applies_to": [
+     "tabular",
+     "translation"
+    ],
+    "authors": "Izmailov, Podoprikhin, Garipov, Vetrov, Wilson",
+    "finding": "Averaging weights from several points along the training trajectory (SWA) generalises better than the final weights.",
+    "id": "izmailov2018",
+    "tags": [
+     "training"
+    ],
+    "techniques": [
+     "checkpoint_averaging"
+    ],
+    "title": "Averaging Weights Leads to Wider Optima and Better Generalization",
+    "url": "https://arxiv.org/abs/1803.05407",
+    "venue": "UAI",
+    "year": 2018
+   },
+   {
+    "applies_to": [
+     "graph"
+    ],
+    "authors": "Kipf, Welling",
+    "finding": "Graph convolutions propagate label information through edges, beating feature-only models on node classification with few labels.",
+    "id": "kipf2017",
+    "tags": [
+     "graph"
+    ],
+    "techniques": [
+     "message_passing"
+    ],
+    "title": "Semi-Supervised Classification with Graph Convolutional Networks",
+    "url": "https://arxiv.org/abs/1609.02907",
+    "venue": "ICLR",
+    "year": 2017
+   }
+  ],
+  "note": "Curated offline knowledge base for the research agents. Every finding is a paraphrase of a published source; verify before relying on it. Live research agents (arXiv, Semantic Scholar, OpenAlex, Claude web search) add to this at run time.",
+  "techniques": {
+   "back_translation": {
+    "family": "data",
+    "keywords": [
+     "back-translation",
+     "back translation",
+     "synthetic data",
+     "synthetic parallel",
+     "pseudo-label",
+     "pseudo-labeling",
+     "data augmentation"
+    ],
+    "name": "Back-translation / synthetic parallel data",
+    "runnable": []
+   },
+   "byte_level": {
+    "family": "neural",
+    "keywords": [
+     "byte-level",
+     "byt5",
+     "character-level",
+     "token-free",
+     "char-level"
+    ],
+    "name": "Byte/character-level sequence models",
+    "runnable": [
+     "translation"
+    ]
+   },
+   "char_ngrams": {
+    "family": "features",
+    "keywords": [
+     "character n-gram",
+     "char n-gram",
+     "subword information",
+     "character-level"
+    ],
+    "name": "Character n-gram features",
+    "runnable": [
+     "text"
+    ]
+   },
+   "checkpoint_averaging": {
+    "family": "training",
+    "keywords": [
+     "checkpoint averaging",
+     "weight averaging",
+     "stochastic weight averaging",
+     "swa"
+    ],
+    "name": "Checkpoint / weight averaging",
+    "runnable": [
+     "translation"
+    ]
+   },
+   "class_weighting": {
+    "family": "training",
+    "keywords": [
+     "class imbalance",
+     "imbalanced",
+     "class weight",
+     "cost-sensitive",
+     "oversampling"
+    ],
+    "name": "Class weighting for imbalance",
+    "runnable": [
+     "tabular",
+     "text"
+    ]
+   },
+   "data_curation": {
+    "family": "data",
+    "keywords": [
+     "data cleaning",
+     "deduplicat",
+     "normaliz",
+     "data construction",
+     "curated",
+     "extraction"
+    ],
+    "name": "Data construction and cleaning",
+    "runnable": []
+   },
+   "deep_ensemble": {
+    "family": "ensemble",
+    "keywords": [
+     "deep ensemble",
+     "independently trained",
+     "multiple seeds",
+     "ensemble of neural"
+    ],
+    "name": "Deep ensembles (independently trained seeds)",
+    "runnable": [
+     "tabular",
+     "translation"
+    ]
+   },
+   "ensemble_selection": {
+    "family": "ensemble",
+    "keywords": [
+     "ensemble selection",
+     "blending",
+     "weighted average of models",
+     "model averaging",
+     "ensembles of"
+    ],
+    "name": "Greedy ensemble selection / weighted blending",
+    "runnable": [
+     "tabular",
+     "text"
+    ]
+   },
+   "epsilon_sampling": {
+    "family": "decoding",
+    "keywords": [
+     "epsilon sampling",
+     "sampling strategies",
+     "sampled candidates"
+    ],
+    "name": "Epsilon sampling for candidate generation",
+    "runnable": [
+     "translation"
+    ]
+   },
+   "gbdt": {
+    "family": "trees",
+    "keywords": [
+     "gradient boosting",
+     "gradient-boosted",
+     "xgboost",
+     "lightgbm",
+     "catboost",
+     "gbdt",
+     "boosted trees"
+    ],
+    "name": "Gradient-boosted trees",
+    "runnable": [
+     "tabular"
+    ]
+   },
+   "label_smoothing": {
+    "family": "training",
+    "keywords": [
+     "label smoothing"
+    ],
+    "name": "Label smoothing",
+    "runnable": [
+     "translation"
+    ]
+   },
+   "lag_features": {
+    "family": "features",
+    "keywords": [
+     "lag features",
+     "rolling window",
+     "rolling mean",
+     "autoregressive features"
+    ],
+    "name": "Lag / rolling-window features",
+    "runnable": []
+   },
+   "linear": {
+    "family": "linear",
+    "keywords": [
+     "logistic regression",
+     "linear model",
+     "ridge",
+     "lasso",
+     "linear baseline"
+    ],
+    "name": "Regularised linear model",
+    "runnable": [
+     "tabular",
+     "text"
+    ]
+   },
+   "mbr_consensus": {
+    "family": "ensemble",
+    "keywords": [
+     "minimum bayes risk",
+     "mbr",
+     "consensus decoding",
+     "consensus",
+     "reranking",
+     "rerank"
+    ],
+    "name": "MBR / consensus decoding over an ensemble",
+    "runnable": [
+     "translation"
+    ]
+   },
+   "message_passing": {
+    "family": "neural",
+    "keywords": [
+     "graph neural network",
+     "graph convolution",
+     "message passing",
+     "gcn",
+     "graph attention"
+    ],
+    "name": "Graph neural networks (message passing)",
+    "runnable": []
+   },
+   "mlp": {
+    "family": "neural",
+    "keywords": [
+     "multilayer perceptron",
+     "mlp",
+     "feed-forward network",
+     "fully connected"
+    ],
+    "name": "Multilayer perceptron",
+    "runnable": [
+     "tabular"
+    ]
+   },
+   "nbsvm": {
+    "family": "linear",
+    "keywords": [
+     "nbsvm",
+     "naive bayes",
+     "log-count ratio"
+    ],
+    "name": "Naive-Bayes log-count-ratio features (NB-SVM)",
+    "runnable": [
+     "text"
+    ]
+   },
+   "pretrained_transformer": {
+    "family": "neural",
+    "keywords": [
+     "bert",
+     "pretrained transformer",
+     "pre-trained",
+     "fine-tuning",
+     "fine-tune",
+     "t5",
+     "mt5",
+     "byt5",
+     "nllb",
+     "madlad"
+    ],
+    "name": "Fine-tuning a pretrained Transformer",
+    "runnable": []
+   },
+   "random_forest": {
+    "family": "trees",
+    "keywords": [
+     "random forest",
+     "extra trees",
+     "extremely randomized"
+    ],
+    "name": "Random forest / extra trees",
+    "runnable": [
+     "tabular"
+    ]
+   },
+   "regularization": {
+    "family": "training",
+    "keywords": [
+     "regularization",
+     "regularisation",
+     "dropout",
+     "weight decay",
+     "regularization cocktail"
+    ],
+    "name": "Strong regularisation (dropout, weight decay)",
+    "runnable": [
+     "tabular",
+     "translation"
+    ]
+   },
+   "resnet_mlp": {
+    "family": "neural",
+    "keywords": [
+     "resnet",
+     "residual mlp",
+     "skip connection"
+    ],
+    "name": "ResNet-style MLP",
+    "runnable": [
+     "tabular"
+    ]
+   },
+   "retrieval_memory": {
+    "family": "baseline",
+    "keywords": [
+     "translation memory",
+     "retrieval",
+     "nearest neighbour",
+     "nearest neighbor",
+     "k-nn"
+    ],
+    "name": "Translation memory / retrieval baseline",
+    "runnable": [
+     "translation"
+    ]
+   },
+   "stacking": {
+    "family": "ensemble",
+    "keywords": [
+     "stacking",
+     "stacked generalization",
+     "stack ensembling",
+     "meta-learner"
+    ],
+    "name": "Stacked generalisation",
+    "runnable": [
+     "tabular",
+     "text"
+    ]
+   },
+   "tfidf_linear": {
+    "family": "linear",
+    "keywords": [
+     "tf-idf",
+     "tfidf",
+     "bag of words",
+     "bag-of-words",
+     "n-gram features",
+     "bigrams"
+    ],
+    "name": "TF-IDF n-grams + linear classifier",
+    "runnable": [
+     "text"
+    ]
+   },
+   "time_split": {
+    "family": "evaluation",
+    "keywords": [
+     "time series cross-validation",
+     "temporal split",
+     "time-ordered",
+     "forward chaining",
+     "out-of-time"
+    ],
+    "name": "Time-ordered validation",
+    "runnable": [
+     "tabular"
+    ]
+   },
+   "transformer_seq2seq": {
+    "family": "neural",
+    "keywords": [
+     "transformer",
+     "encoder-decoder",
+     "sequence-to-sequence",
+     "seq2seq",
+     "neural machine translation",
+     "nmt"
+    ],
+    "name": "Transformer encoder-decoder",
+    "runnable": [
+     "translation"
+    ]
+   }
+  },
+  "version": "2026-11"
+ },
  "preludes": {
   "FourierFeatures": "\nclass FourierFeatures(nn.Module):\n    \"\"\"Random Fourier features [sin(2 pi x B), cos(2 pi x B)]: help networks fit high frequencies.\"\"\"\n\n    def __init__(self, dim: int, features: int, scale: float) -> None:\n        super().__init__()\n        self.register_buffer(\"proj\", torch.randn(dim, features) * scale)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        z = 2 * torch.pi * x @ self.proj\n        return torch.cat([torch.sin(z), torch.cos(z)], dim=-1)\n",
   "GATConv": "\nclass GATConv(nn.Module):\n    \"\"\"Graph attention (Velickovic et al.): every node attends over its neighbours, per head.\"\"\"\n\n    def __init__(self, dim: int, out: int, heads: int) -> None:\n        super().__init__()\n        self.heads = heads\n        self.lin = nn.Linear(dim, out, bias=False)\n        self.att_src = nn.Parameter(torch.randn(heads, out // heads) * 0.1)\n        self.att_dst = nn.Parameter(torch.randn(heads, out // heads) * 0.1)\n        self.bias = nn.Parameter(torch.zeros(out))\n\n    def forward(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:\n        n = x.shape[1]\n        h = self.lin(x).reshape(x.shape[0], n, self.heads, -1)\n        src = (h * self.att_src).sum(-1)\n        dst = (h * self.att_dst).sum(-1)\n        e = nn.functional.leaky_relu(dst.unsqueeze(2) + src.unsqueeze(1), 0.2)\n        eye = torch.eye(n, dtype=adj.dtype, device=adj.device)\n        mask = (adj.clamp(min=0) + eye) > 0\n        e = e.masked_fill(~mask.unsqueeze(-1), float(\"-inf\"))\n        alpha = torch.softmax(e, dim=2)\n        out = torch.einsum(\"bijh,bjhc->bihc\", alpha, h)\n        return out.reshape(x.shape[0], n, -1) + self.bias\n",

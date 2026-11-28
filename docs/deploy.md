@@ -36,6 +36,6 @@ The `Dockerfile` serves the complete app (FastAPI + PyTorch) and honours `$PORT`
 | **Fly.io / Railway / any VM** | `docker build -t neuroforge . && docker run -p 8000:8000 -e PORT=8000 neuroforge` |
 | **Your machine** | `docker compose up`, or `pip install -e ".[server]" && neuroforge serve` |
 
-Set `ANTHROPIC_API_KEY` to enable the Claude-backed copilot. The server has **no authentication**: anyone with
+Set `ANTHROPIC_API_KEY` to enable the Claude-backed copilot, the Claude web-search research agent and the Claude critic. Optional: `S2_API_KEY` (Semantic Scholar without the shared rate limit) and `OPENALEX_EMAIL` (OpenAlex polite pool). Research runs make outbound requests only to arXiv, OpenAlex, Semantic Scholar and the Anthropic API. The server has **no authentication**: anyone with
 the URL can upload data and start training jobs. Put it behind your host's access controls before sharing the
 link widely.

@@ -5,7 +5,7 @@
   if (!root.NF_STATIC) return;
   const E = root.NFEngine, T = root.NFTrain;
   E.init(root.NF_DATA);
-  const datasets = {}, runs = {};
+  const datasets = {}, runs = {}, research = {};
   let counter = 0;
   const id = () => (Date.now().toString(36) + (counter++).toString(36)).slice(-8);
   const notFound = msg => { const e = new Error(msg); e.status = 404; throw e; };
@@ -21,7 +21,28 @@
 
   async function handle(path, body) {
     const url = new URL(path, "http://x"), p = url.pathname, q = url.searchParams;
-    if (p === "/api/health") return {status: "ok", version: "2.1.0", mode: "browser"};
+    if (p === "/api/health") return {status: "ok", version: "2.2.0", mode: "browser"};
+    if (p === "/api/research/sources") return root.NFResearch.sources();
+    if (p === "/api/research" && body) {
+      const ds = datasets[body.dataset_id] || notFound("unknown dataset_id"), rid = "r" + id();
+      const job = research[rid] = {id: rid, status: "running", events: [], listeners: [], cancel: false};
+      const push = ev => { job.events.push(ev); job.listeners.forEach(l => l(ev)); };
+      if (body.approve_plan) push({stage: "thought", agent: "planner", text: "Plan review is a Python-app feature; the browser demo runs the plan as proposed."});
+      setTimeout(async () => {
+        try {
+          await root.NFResearch.run({table: ds.table, name: ds.name, target: body.target, task: body.task, source: body.source,
+            sources: (body.sources || ["playbook"]).filter(x => x === "playbook" || x === "openalex"), budget_s: body.budget_s || 120,
+            max_rounds: body.max_rounds || 3, seed: body.seed || 0, onEvent: push, shouldStop: () => job.cancel});
+          job.status = job.cancel ? "cancelled" : "done";
+        } catch (err) { job.status = "failed"; push({stage: "error", message: String(err.message || err)}); }
+        push({stage: "finished", status: job.status});
+      }, 0);
+      return {research_id: rid};
+    }
+    let rm = p.match(/^\/api\/research\/([^/]+)\/(cancel|approve)$/);
+    if (rm) { const j = research[rm[1]] || notFound("unknown research run"); if (rm[2] === "cancel") j.cancel = true; return {status: rm[2] === "cancel" ? "cancelling" : "approved"}; }
+    rm = p.match(/^\/api\/datasets\/([^/]+)\/card$/);
+    if (rm) { const ds = datasets[rm[1]] || notFound("unknown dataset_id"); return root.NFResearch.analyze(ds.table, ds.name, body.target ?? null, body.task ?? null, body.source ?? null); }
     if (p === "/api/ops") return root.NF_DATA.ops;
     if (p === "/api/examples") return Object.keys(root.NF_DATA.examples).sort();
     if (p.startsWith("/api/examples/")) return root.NF_DATA.examples[decodeURIComponent(p.slice(14))] || notFound("unknown example");
@@ -58,7 +79,9 @@
       const target = q.get("target");
       const prof = T.profileTable(table, target && table.columns.includes(target) ? target : null);
       const roles = prof.target ? T.detectRoles(prof) : {};
-      return {dataset_id: did, profile: T.publicProfile(prof), roles, health: prof.target ? T.healthCheck(prof, roles) : []};
+      let card = null;
+      try { card = root.NFResearch.analyze(table, body.filename, target && table.columns.includes(target) ? target : null); } catch (e) { /* card is optional */ }
+      return {dataset_id: did, card, profile: T.publicProfile(prof), roles, health: prof.target ? T.healthCheck(prof, roles) : []};
     }
     if (p === "/api/runs" && body) {
       const ds = datasets[body.dataset_id] || notFound("unknown dataset_id"), rid = id();
@@ -103,6 +126,12 @@
 
   root.NFBrowser = {
     handle,
+    table(did) { return (datasets[did] || notFound("unknown dataset_id")).table; },
+    subscribeResearch(rid, onEvent) {
+      const job = research[rid] || notFound("unknown research run");
+      job.events.forEach(onEvent);
+      if (job.status === "running") job.listeners.push(onEvent);
+    },
     subscribe(runId, onEvent) {  // replaces the WebSocket: replays past events, then streams new ones
       const run = runs[runId] || notFound("unknown run");
       run.events.forEach(onEvent);

@@ -1,9 +1,11 @@
-"""FastAPI app: /api/compile /api/fix /api/codegen /api/export /api/datasets /api/runs /api/copilot + WebSocket telemetry."""
+"""FastAPI app: /api/compile /api/fix /api/codegen /api/export /api/datasets /api/runs /api/research /api/copilot + WebSockets."""
 
 from __future__ import annotations
 
 import asyncio
+import json
 import os
+import threading
 import uuid
 from pathlib import Path
 from typing import Any
@@ -14,6 +16,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from neuroforge import __version__
+from neuroforge.agents import AutoResearch, analyze_dataset
+from neuroforge.agents.research import SOURCES
 from neuroforge.codegen.equivalence import check_equivalence
 from neuroforge.codegen.export import export_all
 from neuroforge.codegen.source_gen import generate_source
@@ -39,6 +43,8 @@ EXAMPLES_DIR = Path(__file__).resolve().parents[3] / "examples"
 
 app = FastAPI(title="NeuroForge", version=__version__)
 jobs = JobManager(workers=int(os.environ.get("NEUROFORGE_WORKERS", "1")))
+research_jobs = JobManager(workers=1)  # separate pool: a long research run must not block guided training
+approvals: dict[str, dict[str, Any]] = {}
 _store: RunStore | None = None
 datasets: dict[str, dict[str, Any]] = {}
 
@@ -65,6 +71,24 @@ class CopilotBody(BaseModel):
     prompt: str
     graph: dict[str, Any] | None = None
     n_rows: int | None = None
+
+
+class ResearchBody(BaseModel):
+    dataset_id: str
+    target: str | None = None
+    task: str | None = None
+    source: str | None = None
+    sources: list[str] = ["playbook"]
+    budget_s: float = 600.0
+    max_rounds: int = 3
+    seed: int = 0
+    approve_plan: bool = False
+    use_llm: bool = False
+
+
+class ApproveBody(BaseModel):
+    remove: list[str] = []
+    params: dict[str, dict[str, Any]] = {}
 
 
 class RunBody(BaseModel):
@@ -178,11 +202,16 @@ async def upload_dataset(
         df = read_table(path)
     except Exception as exc:
         raise HTTPException(422, f"could not read file: {exc}") from exc
-    datasets[did] = {"path": str(path), "columns": df.columns}
+    datasets[did] = {"path": str(path), "columns": df.columns, "name": Path(filename).name}
     prof = profile_dataset(df, target if target in df.columns else None)
     roles = detect_roles(prof) if prof.target else {}
+    try:
+        card = analyze_dataset(df, Path(filename).name, target if target in df.columns else None).to_dict()
+    except Exception:  # the card is a convenience for the Research tab; never fail the upload over it
+        card = None
     return {
         "dataset_id": did,
+        "card": card,
         "profile": prof.to_dict(),
         "roles": {k: v.__dict__ for k, v in roles.items()},
         "health": health_check(prof, roles) if roles else [],
@@ -284,6 +313,153 @@ def run_file(run_id: str, name: str) -> FileResponse:
     return FileResponse(p)
 
 
+class CardBody(BaseModel):
+    target: str | None = None
+    task: str | None = None
+    source: str | None = None
+
+
+@app.post("/api/datasets/{did}/card")
+def dataset_card(did: str, body: CardBody) -> dict[str, Any]:
+    """Re-run the Dataset Analyst with your overrides (task, target column, source column)."""
+    ds = datasets.get(did)
+    if ds is None:
+        raise HTTPException(404, "unknown dataset_id")
+    df = read_table(ds["path"])
+    for col in (body.target, body.source):
+        if col and col not in df.columns:
+            raise HTTPException(422, f"no column named {col!r}")
+    try:
+        return analyze_dataset(df, ds.get("name", "dataset"), body.target, body.task, body.source).to_dict()
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/research/sources")
+def research_sources() -> dict[str, Any]:
+    return {
+        "sources": list(SOURCES),
+        "available": {
+            s: (bool(os.environ.get("ANTHROPIC_API_KEY")) if s == "claude_web" else True) for s in SOURCES
+        },
+        "llm_critic": bool(os.environ.get("ANTHROPIC_API_KEY")),
+        "notes": {
+            "claude_web": "needs ANTHROPIC_API_KEY",
+            "semantic_scholar": "rate-limited without S2_API_KEY",
+            "arxiv": "public API",
+            "openalex": "public API",
+            "playbook": "offline, curated",
+        },
+    }
+
+
+@app.post("/api/research")
+def start_research(body: ResearchBody) -> dict[str, Any]:
+    if body.dataset_id not in datasets:
+        raise HTTPException(404, "unknown dataset_id")
+    bad = [s for s in body.sources if s not in SOURCES]
+    if bad:
+        raise HTTPException(422, f"unknown sources {bad}; choose from {list(SOURCES)}")
+    ds = datasets[body.dataset_id]
+    rid = "r" + uuid.uuid4().hex[:9]
+    out_dir = WORKDIR / "research" / rid
+    gate: dict[str, Any] = {"event": threading.Event(), "edits": None}
+    approvals[rid] = gate
+
+    def approve(plan: Any) -> Any:
+        if not gate["event"].wait(timeout=1800):  # nobody answered in 30 min: run the plan as proposed
+            return plan
+        edits: ApproveBody = gate["edits"] or ApproveBody()
+        plan.candidates = [c for c in plan.candidates if c.id not in set(edits.remove)]
+        for c in plan.candidates:
+            c.params.update({k: v for k, v in edits.params.get(c.id, {}).items() if k in c.params})
+        if not plan.candidates:
+            raise ValueError("every candidate was removed from the plan")
+        return plan
+
+    def work(job: Job) -> dict[str, Any]:
+        df = read_table(ds["path"])
+        llm = default_llm() if body.use_llm and os.environ.get("ANTHROPIC_API_KEY") else None
+        rep = AutoResearch(
+            df,
+            name=ds.get("name", "dataset"),
+            target=body.target,
+            task=body.task,
+            source=body.source,
+            sources=body.sources,
+            budget_s=max(20.0, min(body.budget_s, 7200.0)),
+            max_rounds=max(1, min(body.max_rounds, 6)),
+            seed=body.seed,
+            llm=llm,
+            on_event=job.push,
+            should_stop=job.cancel.is_set,
+            approve=approve if body.approve_plan else None,
+            out_dir=out_dir,
+        ).run()
+        return {
+            "report": rep.to_dict(),
+            "files": {k: Path(v).name for k, v in rep.files.items() if Path(v).is_file()},
+        }
+
+    research_jobs.submit(rid, "research", work)
+    return {"research_id": rid}
+
+
+@app.post("/api/research/{rid}/approve")
+def approve_research(rid: str, body: ApproveBody) -> dict[str, str]:
+    gate = approvals.get(rid)
+    if gate is None:
+        raise HTTPException(404, "unknown research run")
+    gate["edits"] = body
+    gate["event"].set()
+    return {"status": "approved"}
+
+
+@app.get("/api/research/{rid}")
+def get_research(rid: str) -> dict[str, Any]:
+    job = research_jobs.jobs.get(rid)
+    if job is None:
+        raise HTTPException(404, "unknown research run")
+    return {
+        "research_id": rid,
+        "status": job.status,
+        "result": job.result,
+        "error": job.error,
+        "n_events": len(job.events),
+    }
+
+
+@app.post("/api/research/{rid}/cancel")
+def cancel_research(rid: str) -> dict[str, str]:
+    job = research_jobs.jobs.get(rid)
+    if job is None:
+        raise HTTPException(404, "unknown research run")
+    job.cancel.set()
+    gate = approvals.get(rid)
+    if gate:
+        gate["event"].set()
+    return {"status": "cancelling"}
+
+
+@app.get("/api/research/{rid}/events")
+def research_events(rid: str, since: int = 0) -> dict[str, Any]:
+    """Polling fallback for clients that can't keep a WebSocket open."""
+    job = research_jobs.jobs.get(rid)
+    if job is None:
+        raise HTTPException(404, "unknown research run")
+    ev = job.since(since)
+    return {"events": ev, "next": since + len(ev), "status": job.status}
+
+
+@app.get("/api/research/{rid}/files/{name}")
+def research_file(rid: str, name: str) -> FileResponse:
+    base = (WORKDIR / "research" / rid).resolve()
+    p = (base / name).resolve()
+    if base not in p.parents or not p.is_file():
+        raise HTTPException(404, "file not found")
+    return FileResponse(p)
+
+
 @app.post("/api/copilot")
 def copilot(body: CopilotBody) -> dict[str, Any]:
     current = _graph(body.graph) if body.graph else None
@@ -300,10 +476,18 @@ def copilot(body: CopilotBody) -> dict[str, Any]:
     return out
 
 
+@app.websocket("/ws/research/{rid}")
+async def ws_research(ws: WebSocket, rid: str) -> None:
+    await _stream(ws, research_jobs.jobs.get(rid))
+
+
 @app.websocket("/ws/runs/{run_id}")
 async def ws_run(ws: WebSocket, run_id: str) -> None:
+    await _stream(ws, jobs.jobs.get(run_id))
+
+
+async def _stream(ws: WebSocket, job: Job | None) -> None:
     await ws.accept()
-    job = jobs.jobs.get(run_id)
     if job is None:
         await ws.send_json({"stage": "error", "message": "unknown run"})
         await ws.close()
@@ -312,7 +496,7 @@ async def ws_run(ws: WebSocket, run_id: str) -> None:
     try:
         while True:
             for ev in job.since(sent):
-                await ws.send_json(ev)
+                await ws.send_text(json.dumps(ev, default=str))
                 sent += 1
             if job.status in ("done", "failed", "cancelled") and sent >= len(job.events):
                 break

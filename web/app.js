@@ -4,12 +4,8 @@
 const $ = (s, el = document) => el.querySelector(s);
 const NS = "http://www.w3.org/2000/svg";
 const STATIC = !!window.NF_STATIC;
-const api = async (path, body, method) => {
-  if (STATIC) return window.NFBrowser.handle(path, body);
-  const r = await fetch(path, body === undefined ? {} : {method: method || "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(body)});
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
-  return r.json();
-};
+const UX = window.NFUX;
+const api = (path, body, method) => UX.request(path, body, {method});
 const el = (tag, attrs = {}, parent, text) => {
   const e = document.createElementNS(tag === "div" || tag === "button" ? "http://www.w3.org/1999/xhtml" : NS, tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
@@ -32,12 +28,14 @@ const state = {
 };
 const NODE_W = 150, NODE_H = 46;
 
-document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
-  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t === b));
-  document.querySelectorAll(".tabpane").forEach(p => p.hidden = p.id !== "tab-" + b.dataset.tab);
-  if (b.dataset.tab === "studio") setTimeout(fitView, 0);
-  if (b.dataset.tab === "runs") loadRuns();
-});
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach(t => { const on = t.dataset.tab === name; t.classList.toggle("active", on); t.setAttribute("aria-selected", on); });
+  document.querySelectorAll(".tabpane").forEach(p => p.hidden = p.id !== "tab-" + name);
+  if (name === "studio") setTimeout(fitView, 0);
+  if (name === "runs") loadRuns().catch(e => UX.toast(UX.friendly(e), "error"));
+  UX.store.set("tab", name);
+}
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
 // ---------------------------------------------------------------- graph helpers
 const nodeById = id => state.graph.nodes.find(n => n.id === id);
@@ -63,7 +61,8 @@ function addNode(op, x, y) {
   state.selected = n.id; changed();
 }
 function removeNode(id) {
-  const g = state.graph;
+  const g = state.graph, gone = nodeById(id);
+  if (gone) setTimeout(() => UX.toast(`Deleted ${id}.`, "info", {action: {label: "Undo", run: undo}, ms: 4000}), 0);
   g.nodes = g.nodes.filter(n => n.id !== id);
   g.edges = g.edges.filter(e => e.src.node !== id && e.dst.node !== id);
   g.inputs = g.inputs.filter(i => i !== id); g.outputs = g.outputs.filter(o => o !== id);
@@ -84,7 +83,27 @@ function autoOutputs() {  // sinks are outputs
 
 // ---------------------------------------------------------------- compile loop
 let timer = null;
-function changed() { autoOutputs(); render(); clearTimeout(timer); timer = setTimeout(compile, 150); }
+const undoStack = {past: [], future: [], last: null};
+function snapshot() { return JSON.stringify(state.graph); }
+function changed(opts = {}) {
+  autoOutputs();
+  const snap = snapshot();
+  if (!opts.noHistory && undoStack.last !== null && snap !== undoStack.last) { undoStack.past.push(undoStack.last); if (undoStack.past.length > 100) undoStack.past.shift(); undoStack.future = []; }
+  undoStack.last = snap;
+  UX.store.set("graph", state.graph);
+  render(); updateUndo(); clearTimeout(timer); timer = setTimeout(compile, 150);
+}
+function updateUndo() { $("#btn-undo").disabled = !undoStack.past.length; $("#btn-redo").disabled = !undoStack.future.length; }
+function undo() { if (!undoStack.past.length) return; undoStack.future.push(snapshot()); state.graph = JSON.parse(undoStack.past.pop()); undoStack.last = snapshot(); state.selected = null; changed({noHistory: true}); }
+function redo() { if (!undoStack.future.length) return; undoStack.past.push(snapshot()); state.graph = JSON.parse(undoStack.future.pop()); undoStack.last = snapshot(); state.selected = null; changed({noHistory: true}); }
+function duplicate(id) {
+  const n = nodeById(id); if (!n || n.op === "Input") return;
+  const copy = {...JSON.parse(JSON.stringify(n)), id: nextId(n.op), ui_position: [(n.ui_position || [0, 0])[0] + 30, (n.ui_position || [0, 0])[1] + 60]};
+  state.graph.nodes.push(copy);
+  incoming(id).forEach(e => state.graph.edges.push({src: {...e.src}, dst: {node: copy.id, port: e.dst.port}}));
+  state.selected = copy.id; changed();
+}
+function tidy() { state.graph.nodes.forEach(n => n.ui_position = null); layoutNew(); changed(); fitView(); }
 async function compile() {
   const pill = $("#compile-status");
   try {
@@ -94,7 +113,7 @@ async function compile() {
     pill.className = "pill " + (r.ok ? "ok" : "bad");
     if (r.ok) { const c = await api("/api/codegen", {graph: state.graph}); $("#code").textContent = c.source || "–"; }
     else $("#code").textContent = "– fix the errors to see code –";
-  } catch (e) { pill.textContent = e.message; pill.className = "pill bad"; }
+  } catch (e) { pill.textContent = "compile failed"; pill.className = "pill bad"; UX.toast(UX.friendly(e), "error"); }
   renderDiagnostics(); renderCost(); render();
 }
 
@@ -109,6 +128,9 @@ function inPorts(n) {
 }
 function render() {
   svg.innerHTML = "";
+  const g0 = state.graph;
+  $("#empty-canvas").hidden = g0.nodes.length > 0;
+  $("#graph-stats").textContent = g0.nodes.length ? `${g0.nodes.length} blocks · ${g0.edges.length} wires` : "";
   const root = el("g", {transform: `translate(${view.x},${view.y}) scale(${view.k})`}, svg);
   const g = state.graph, errNodes = new Set(), warnNodes = new Set();
   (state.result?.diagnostics || []).forEach(d => d.nodes.forEach(n => (d.severity === "error" ? errNodes : warnNodes).add(n)));
@@ -169,10 +191,13 @@ function startDrag(ev, n) {
 }
 svg.addEventListener("mousedown", ev => { if (!drag) pan = {sx: ev.clientX, sy: ev.clientY, x: view.x, y: view.y, moved: false}; });
 window.addEventListener("mousemove", ev => {
-  if (drag) { const [wx, wy] = toWorld(ev); drag.n.ui_position = [wx - drag.dx, wy - drag.dy]; render(); }
+  if (drag) { const [wx, wy] = toWorld(ev); drag.n.ui_position = [wx - drag.dx, wy - drag.dy]; drag.moved = true; render(); }
   else if (pan) { const dx = ev.clientX - pan.sx, dy = ev.clientY - pan.sy; if (Math.abs(dx) + Math.abs(dy) > 3) pan.moved = true; view.x = pan.x + dx; view.y = pan.y + dy; if (pan.moved) render(); }
 });
-window.addEventListener("mouseup", () => { drag = null; setTimeout(() => { pan = null; }, 0); });
+window.addEventListener("mouseup", () => {
+  if (drag) { const moved = drag.moved; drag = null; if (moved) changed(); }
+  setTimeout(() => { pan = null; }, 0);
+});
 svg.addEventListener("wheel", ev => {
   ev.preventDefault();
   const r = svg.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top, k = Math.min(2.5, Math.max(0.2, view.k * Math.exp(-ev.deltaY * 0.0015)));
@@ -181,11 +206,22 @@ svg.addEventListener("wheel", ev => {
 svg.onclick = () => { if (pan && pan.moved) return; state.selected = null; state.selectedEdge = null; state.armed = null; render(); };
 $("#btn-fit").onclick = fitView;
 window.addEventListener("keydown", ev => {
-  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
-  if (ev.key === "Delete" || ev.key === "Backspace") {
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName) || document.querySelector(".modal-back")) return;
+  const mod = ev.ctrlKey || ev.metaKey, studio = !$("#tab-studio").hidden;
+  if (ev.key === "?") { ev.preventDefault(); UX.showHelp(); return; }
+  if (!mod && ["1", "2", "3", "4"].includes(ev.key)) { showTab(["studio", "guided", "research", "runs"][+ev.key - 1]); return; }
+  if (!studio) return;
+  if (mod && ev.key.toLowerCase() === "z") { ev.preventDefault(); ev.shiftKey ? redo() : undo(); }
+  else if (mod && ev.key.toLowerCase() === "y") { ev.preventDefault(); redo(); }
+  else if (mod && ev.key.toLowerCase() === "d") { ev.preventDefault(); if (state.selected) duplicate(state.selected); }
+  else if (ev.key === "Delete" || ev.key === "Backspace") {
     if (state.selected) removeNode(state.selected);
     else if (state.selectedEdge !== null) { state.graph.edges.splice(state.selectedEdge, 1); state.selectedEdge = null; changed(); }
   }
+  else if (ev.key === "Escape") { state.armed = null; state.selected = null; state.selectedEdge = null; render(); }
+  else if (ev.key === "f" || ev.key === "F") fitView();
+  else if (ev.key === "l" || ev.key === "L") tidy();
+  else if (ev.key === "/") { ev.preventDefault(); $("#palette-search").focus(); }
 });
 
 function renderInspector() {
@@ -201,14 +237,34 @@ function renderInspector() {
     const row = html("div", {class: "field"}, body); html("label", {}, row, k);
     const cur = n.params[k];
     let inp;
-    if (v.type === "boolean") { inp = html("input", {type: "checkbox"}, row); inp.checked = !!cur; inp.onchange = () => setParam(n, k, inp.checked); }
-    else { inp = html("input", {value: Array.isArray(cur) ? cur.join(",") : (cur ?? "")}, row);
-      inp.onchange = () => setParam(n, k, v.type === "array" ? inp.value.split(",").map(Number) : (v.type === "integer" || v.type === "number" || (v.anyOf && inp.value !== "")) ? Number(inp.value) : inp.value); }
+    if (v.type === "boolean") { inp = html("input", {type: "checkbox", "aria-label": k}, row); inp.checked = !!cur; inp.onchange = () => setParam(n, k, inp.checked); }
+    else if (v.enum) {
+      inp = html("select", {"aria-label": k}, row);
+      v.enum.forEach(o => { const opt = html("option", {value: o}, inp, String(o)); if (o === cur) opt.selected = true; });
+      inp.onchange = () => setParam(n, k, inp.value);
+    } else {
+      const numeric = v.type === "integer" || v.type === "number" || (v.anyOf && v.anyOf.some(a => a.type === "integer" || a.type === "number"));
+      inp = html("input", {value: Array.isArray(cur) ? cur.join(",") : (cur ?? ""), "aria-label": k, inputmode: numeric ? "decimal" : "text"}, row);
+      const title = [v.description, v.minimum !== undefined ? `≥ ${v.minimum}` : "", v.exclusiveMinimum !== undefined ? `> ${v.exclusiveMinimum}` : "", v.maximum !== undefined ? `≤ ${v.maximum}` : ""].filter(Boolean).join(" · ");
+      if (title) inp.title = title;
+      inp.onchange = () => {
+        let val;
+        if (v.type === "array") val = inp.value.split(",").map(x => Number(x.trim()));
+        else if (numeric) val = inp.value === "" && v.anyOf ? null : Number(inp.value);
+        else val = inp.value;
+        const bad = (Array.isArray(val) ? val : [val]).some(x => typeof x === "number" && !Number.isFinite(x));
+        inp.classList.toggle("invalid", bad);
+        if (bad) { UX.toast(`${k}: please enter a number`, "warn"); return; }
+        setParam(n, k, val);
+      };
+    }
   }
   const learn = html("button", {}, body, "What is this?");
   const card = html("div", {class: "muted explain"}, body);
-  learn.onclick = async () => { const e = await api("/api/explain/" + n.op); card.textContent = e.explanation; };
-  const del = html("button", {}, body, "Delete block"); del.onclick = () => removeNode(n.id);
+  learn.onclick = async () => { try { const e = await api("/api/explain/" + n.op); card.textContent = e.explanation; } catch (err) { UX.toast(UX.friendly(err), "error"); } };
+  const row2 = html("div", {class: "row"}, body);
+  const dup = html("button", {title: "Ctrl+D"}, row2, "Duplicate"); dup.onclick = () => duplicate(n.id);
+  const del = html("button", {class: "danger"}, row2, "Delete block"); del.onclick = () => removeNode(n.id);
 }
 function setParam(n, k, v) { n.params[k] = v; changed(); }
 function renameNode(n, name) {
@@ -231,7 +287,11 @@ function renderDiagnostics() {
     if (d.fix) {
       html("pre", {}, div, d.fix.ops.map(o => describeOp(o)).join("\n"));
       const b = html("button", {}, div, "Apply fix: " + d.fix.description);
-      b.onclick = async () => { const r = await api("/api/fix", {graph: state.graph, fix: d.fix}); state.graph = r.graph; layoutNew(); changed(); };
+      b.onclick = async ev => {
+        ev.stopPropagation();
+        try { const r = await api("/api/fix", {graph: state.graph, fix: d.fix}); state.graph = r.graph; layoutNew(); changed(); UX.toast("Fix applied. Ctrl+Z undoes it.", "ok"); }
+        catch (e) { UX.toast(UX.friendly(e), "error"); }
+      };
     }
     div.onclick = () => { if (d.nodes[0] && nodeById(d.nodes[0])) { state.selected = d.nodes[0]; render(); } };
   });
@@ -271,39 +331,81 @@ async function init() {
     const m = location.hostname.match(/^([^.]+)\.github\.io$/), repo = location.pathname.split("/").filter(Boolean)[0];
     $("#repo-link").href = m && repo ? `https://github.com/${m[1]}/${repo}` : "https://github.com/";
   }
-  const ops = await api("/api/ops"); ops.forEach(o => state.ops[o.name] = o);
-  const list = $("#palette-list"); let cat = null;
+  UX.initTheme();
+  $("#btn-help").onclick = UX.showHelp;
+  let ops;
+  try { ops = await api("/api/ops"); } catch (e) { UX.toast("Could not load the block catalogue: " + UX.friendly(e), "error", {ms: 0}); return; }
+  ops.forEach(o => state.ops[o.name] = o);
+  const list = $("#palette-list"), groups = {};
   ops.forEach(o => {
-    if (o.category !== cat) { cat = o.category; html("div", {class: "cat"}, list, cat); }
-    const b = html("button", {title: o.description}, list, o.name); b.onclick = () => addNode(o.name);
+    if (!groups[o.category]) { const d = groups[o.category] = html("details", {class: "cat-group", open: ""}, list); html("summary", {class: "cat"}, d, o.category); }
+    const b = html("button", {title: o.description, draggable: "true", "data-op": o.name, "data-search": (o.name + " " + o.category + " " + o.description).toLowerCase()}, groups[o.category], o.name);
+    b.onclick = () => addNode(o.name);
+    b.ondragstart = ev => { ev.dataTransfer.setData("text/neuroforge-op", o.name); ev.dataTransfer.effectAllowed = "copy"; };
   });
-  const ex = await api("/api/examples");
+  $("#palette-search").oninput = ev => {
+    const q = ev.target.value.trim().toLowerCase();
+    list.querySelectorAll("button[data-op]").forEach(b => b.hidden = !!q && !b.dataset.search.includes(q));
+    list.querySelectorAll(".cat-group").forEach(g => { g.hidden = ![...g.querySelectorAll("button")].some(b => !b.hidden); if (q) g.open = true; });
+  };
+  $("#palette-search").onkeydown = ev => { if (ev.key === "Enter") { const b = list.querySelector("button[data-op]:not([hidden])"); if (b) { addNode(b.dataset.op); ev.target.value = ""; ev.target.dispatchEvent(new Event("input")); } } if (ev.key === "Escape") ev.target.blur(); };
+  const wrap = $("#canvas-wrap");
+  wrap.addEventListener("dragover", ev => { if (ev.dataTransfer.types.includes("text/neuroforge-op")) { ev.preventDefault(); wrap.classList.add("drag"); } });
+  wrap.addEventListener("dragleave", () => wrap.classList.remove("drag"));
+  wrap.addEventListener("drop", ev => {
+    const op = ev.dataTransfer.getData("text/neuroforge-op"); wrap.classList.remove("drag"); if (!op) return;
+    ev.preventDefault(); const [x, y] = toWorld(ev); addNode(op, x - NODE_W / 2, y - NODE_H / 2);
+  });
+  $("#btn-undo").onclick = undo; $("#btn-redo").onclick = redo; $("#btn-layout").onclick = tidy;
+  $("#btn-new").onclick = () => {
+    if (state.graph.nodes.length) UX.toast("Started a new graph.", "info", {action: {label: "Undo", run: undo}});
+    state.graph = {ir_version: 2, name: "model", inputs: [], outputs: [], nodes: [], edges: [], meta: {}}; state.selected = null; changed(); addNode("Input", 60, 120);
+  };
+  $("#btn-copy-code").onclick = ev => UX.copyText($("#code").textContent, ev.target);
+  let ex = [];
+  try { ex = await api("/api/examples"); } catch (e) { UX.toast(UX.friendly(e), "error"); }
   const exl = $("#example-list");
-  ex.forEach(name => { const b = html("button", {}, exl, name); b.onclick = async () => { loadGraph(await api("/api/examples/" + name)); }; });
-  if (ex.length) loadGraph(await api("/api/examples/" + ex[0])); else compile();
+  ex.forEach(name => { const b = html("button", {}, exl, name); b.onclick = async () => { try { loadGraph(await api("/api/examples/" + name)); } catch (e) { UX.toast(UX.friendly(e), "error"); } }; });
+  const saved = UX.store.get("graph", null);
+  if (saved && saved.nodes && saved.nodes.length && !new URLSearchParams(location.search).has("fresh")) {
+    loadGraph(saved);
+    UX.toast("Restored your last Studio graph.", "info", {action: {label: "Load an example instead", run: async () => ex.length && loadGraph(await api("/api/examples/" + ex[0]))}});
+  } else if (ex.length) loadGraph(await api("/api/examples/" + ex[0])); else compile();
+  const tab = UX.store.get("tab", "studio");
+  if (tab !== "studio" && document.querySelector(`.tab[data-tab="${tab}"]`)) showTab(tab);
+  UX.welcome();
 }
 function loadGraph(proj) {
-  state.graph = JSON.parse(JSON.stringify(proj.graph || proj)); layoutNew(); state.selected = null; changed(); fitView();
+  const g = JSON.parse(JSON.stringify(proj.graph || proj));
+  if (!g || !Array.isArray(g.nodes) || !Array.isArray(g.edges)) { UX.toast("That file isn't a NeuroForge graph (.nfproj).", "error"); return; }
+  state.graph = g; layoutNew(); state.selected = null; changed(); fitView();
 }
 $("#btn-import").onclick = () => $("#file-import").click();
-$("#file-import").onchange = async ev => { const f = ev.target.files[0]; if (f) loadGraph(JSON.parse(await f.text())); };
+$("#file-import").onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try { loadGraph(JSON.parse(await f.text())); UX.toast(`Imported ${f.name}.`, "ok"); } catch (e) { UX.toast(`Could not read ${f.name}: ${UX.friendly(e)}`, "error"); }
+  ev.target.value = "";
+};
 $("#btn-save").onclick = () => {
   const blob = new Blob([JSON.stringify({format: "nfproj", version: 1, graph: state.graph}, null, 2)], {type: "application/json"});
   const a = html("a", {href: URL.createObjectURL(blob), download: (state.graph.name || "model") + ".nfproj"}); a.click();
 };
+$("#copilot-input").addEventListener("keydown", ev => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) $("#btn-copilot").click(); });
 $("#btn-copilot").onclick = async () => {
-  const log = $("#copilot-log"); log.textContent = "thinking…";
+  const log = $("#copilot-log");
+  if (!$("#copilot-input").value.trim()) { UX.toast("Describe the model you want first.", "warn"); return; }
+  log.textContent = "thinking…";
   try {
     const r = await api("/api/copilot", {prompt: $("#copilot-input").value, graph: state.graph.nodes.length ? state.graph : null});
     log.textContent = r.ok ? `compiled after ${r.attempts} attempt(s)` : "no valid graph: " + r.diagnostics.join(" | ");
     if (r.ok) { state.graph = r.graph; state.graph.nodes.forEach(n => n.ui_position = null); layoutNew(); changed(); fitView(); }
   } catch (e) { log.textContent = e.message; }
 };
-$("#btn-export").onclick = async () => {
-  const out = $("#export-out"); out.textContent = "exporting…";
-  try { const r = await api("/api/export", {graph: state.graph}); out.textContent = r.browser ? r.equivalence.summary : r.equivalence.summary + " · " + Object.keys(r.files).join(", "); }
-  catch (e) { out.textContent = e.message; }
-};
+$("#btn-export").onclick = ev => UX.busy(ev.target, "Exporting…", async () => {
+  const out = $("#export-out"); out.textContent = "exporting and checking equivalence…";
+  try { const r = await UX.request("/api/export", {graph: state.graph}, {timeout: 300000}); out.textContent = r.browser ? r.equivalence.summary : r.equivalence.summary + " · " + Object.keys(r.files).join(", "); }
+  catch (e) { out.textContent = ""; UX.toast(UX.friendly(e), "error"); }
+});
 
 // ---------------------------------------------------------------- guided mode
 let dataset = null, source = null, ws = null, runId = null;
@@ -312,6 +414,7 @@ $("#csv-file").onchange = async ev => {
   source = {name: f.name, file: f};
   await uploadCsv(null);
 };
+UX.dropZone($("#guided-drop"), async f => { source = {name: f.name, file: f}; await uploadCsv(null); });
 const sampleSel = $("#sample");
 if (window.NFSamples) {
   window.NFSamples.list.forEach(s => html("option", {value: s.id}, sampleSel, s.name));
@@ -333,7 +436,7 @@ async function uploadCsv(target, preferred) {
       if (!r.ok) throw new Error((await r.json()).detail);
       dataset = await r.json();
     }
-  } catch (e) { $("#profile").textContent = "Could not read the file: " + e.message; return; }
+  } catch (e) { $("#profile").textContent = ""; UX.toast("Could not read the file: " + UX.friendly(e), "error"); return; }
   const p = dataset.profile;
   $("#profile").innerHTML = ""; html("div", {class: "muted"}, $("#profile"), `${p.n_rows.toLocaleString()} rows × ${p.n_cols} columns · ${p.duplicate_rows} duplicate rows`);
   const sel = $("#target");
@@ -359,7 +462,9 @@ function trainingDone() { $("#btn-train").disabled = false; $("#btn-cancel").dis
 $("#btn-train").onclick = async () => {
   const lr = $("#lr").value === "auto" ? null : +$("#lr").value;
   $("#result").innerHTML = ""; $("#btn-train").disabled = true; $("#stage").textContent = "starting…";
-  const r = await api("/api/runs", {dataset_id: dataset.dataset_id, target: $("#target").value, epochs: +$("#epochs").value, lr});
+  let r;
+  try { r = await api("/api/runs", {dataset_id: dataset.dataset_id, target: $("#target").value, epochs: +$("#epochs").value, lr}); }
+  catch (e) { UX.toast(UX.friendly(e), "error"); trainingDone(); $("#stage").textContent = ""; return; }
   runId = r.run_id; $("#btn-train").disabled = true; $("#btn-cancel").disabled = false;
   $("#result").innerHTML = ""; hist = []; drawCharts();
   const l = $("#light"); l.className = "light"; l.textContent = "training…";
@@ -367,6 +472,7 @@ $("#btn-train").onclick = async () => {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws/runs/${runId}`);
   ws.onmessage = m => onEvent(JSON.parse(m.data));
+  ws.onerror = () => UX.toast("Lost the live connection to the training run; refresh the Runs tab for the result.", "warn");
   ws.onclose = trainingDone;
 };
 $("#btn-cancel").onclick = () => runId && api(`/api/runs/${runId}/cancel`, {});
@@ -376,7 +482,7 @@ function onEvent(e) {
   else if (e.stage === "advice") { const l = $("#light"); l.className = "light " + e.light.light; l.textContent = e.light.label + " — " + e.light.why; }
   else if (e.stage === "leakage") showHealth(dataset.profile.task, e.messages, dataset.roles);
   else if (e.stage === "baseline") $("#stage").textContent = "baseline: " + Object.entries(e.metrics).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(" · ");
-  else if (e.stage === "error") $("#stage").textContent = "error: " + e.message;
+  else if (e.stage === "error") { $("#stage").textContent = "error: " + e.message; UX.toast("Training failed: " + e.message, "error"); }
   else if (e.stage === "finished") { if (STATIC) trainingDone(); finish(); }
   else if (e.stage !== "done") $("#stage").textContent = e.stage + (e.model ? ": " + e.model : "") + (e.lr ? ` (lr ${e.lr.toExponential(1)})` : "");
 }
@@ -441,11 +547,12 @@ async function loadRuns() {
     [r.id, r.name, r.status, r.ir_hash, Object.entries(r.metrics.test || {}).map(([k, v]) => `${k} ${(+v).toFixed(3)}`).join(" · ")].forEach(t => html("td", {}, tr, t));
   });
 }
-$("#btn-refresh").onclick = loadRuns;
+$("#btn-refresh").onclick = () => loadRuns().catch(e => UX.toast(UX.friendly(e), "error"));
 $("#btn-compare").onclick = async () => {
   const ids = [...document.querySelectorAll("#runs-table input:checked")].map(i => i.value);
   if (ids.length !== 2) { $("#compare-out").textContent = "select exactly two runs"; return; }
-  $("#compare-out").textContent = JSON.stringify(await api(`/api/runs/compare?a=${ids[0]}&b=${ids[1]}`), null, 2);
+  try { $("#compare-out").textContent = JSON.stringify(await api(`/api/runs/compare?a=${ids[0]}&b=${ids[1]}`), null, 2); }
+  catch (e) { UX.toast(UX.friendly(e), "error"); }
 };
 
-init();
+init().catch(e => UX.toast("Startup failed: " + UX.friendly(e), "error", {ms: 0}));

@@ -1,57 +1,78 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NeuroForge Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%236ea8ff%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2216%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 fill=%22%2306101f%22%3ENF%3C/text%3E%3C/svg%3E">
-<meta name="description" content="NeuroForge: a visual neural-architecture compiler and training studio. Runs in your browser.">
+<meta name="description" content="NeuroForge: a visual neural-architecture compiler, training studio and agentic AutoResearch lab.">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+<a class="skip" href="#main-tabs">Skip to content</a>
 <header>
-  <div class="brand">Neuro<b>Forge</b> <span class="ver">v2</span></div>
-  <nav>
-    <button class="tab active" data-tab="studio">Studio</button>
-    <button class="tab" data-tab="guided">Guided</button>
-    <button class="tab" data-tab="runs">Runs</button>
+  <div class="brand">Neuro<b>Forge</b> <span class="ver">v2.2</span></div>
+  <nav id="main-tabs" role="tablist" aria-label="Sections">
+    <button class="tab active" role="tab" data-tab="studio" title="Studio (1)">Studio</button>
+    <button class="tab" role="tab" data-tab="guided" title="Guided (2)">Guided</button>
+    <button class="tab" role="tab" data-tab="research" title="Research (3)">Research <span class="new">agents</span></button>
+    <button class="tab" role="tab" data-tab="runs" title="Runs (4)">Runs</button>
   </nav>
-  <div id="compile-status" class="pill">compiling…</div>
+  <div id="compile-status" class="pill" role="status" aria-live="polite">compiling…</div>
+  <button id="btn-theme" class="icon" aria-label="Toggle light/dark theme">☀</button>
+  <button id="btn-help" class="icon" aria-label="Keyboard shortcuts and help" title="Help (?)">?</button>
 </header>
 <div id="mode-banner" class="banner" hidden>
   <b>Browser demo</b>: everything runs locally in your browser, and no data leaves your machine.
-  The full Python app adds ONNX/.pt2 export with an equivalence proof, a gradient-boosting baseline, CNN/attention training and the Claude copilot.
+  The full Python app adds ONNX/.pt2 export with an equivalence proof, live web research agents, translation and text models, and the Claude copilot.
   <a href="https://github.com/" id="repo-link" target="_blank" rel="noopener">Get the full app</a>
 </div>
 
 <main id="tab-studio" class="tabpane">
-  <aside id="palette"><h3>Blocks</h3><div id="palette-list"></div>
+  <aside id="palette" aria-label="Blocks">
+    <input id="palette-search" type="search" placeholder="Search blocks  ( / )" aria-label="Search blocks">
+    <div id="palette-list"></div>
     <h3>Examples</h3><div id="example-list"></div>
     <h3>Project</h3>
-    <button id="btn-import">Import .nfproj</button><input type="file" id="file-import" accept=".nfproj,.json" hidden>
-    <button id="btn-save">Save .nfproj</button>
+    <div class="row wrap">
+      <button id="btn-new" title="Start an empty graph">New</button>
+      <button id="btn-import">Import</button><input type="file" id="file-import" accept=".nfproj,.json" hidden>
+      <button id="btn-save">Save .nfproj</button>
+    </div>
   </aside>
-  <section id="canvas-wrap">
-    <div class="hint">Click a block's right dot, then another block's left dot to wire. Drag blocks to move, drag the background to pan, scroll to zoom. Select + Delete removes.</div>
-    <button id="btn-fit" class="fit" title="Fit the graph to the view">Fit</button>
-    <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+  <section id="canvas-wrap" aria-label="Graph canvas">
+    <div class="toolbar" role="toolbar" aria-label="Canvas tools">
+      <button id="btn-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+      <button id="btn-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+      <button id="btn-layout" title="Tidy layout (L)">Tidy</button>
+      <button id="btn-fit" class="fit" title="Fit the graph to the view (F)">Fit</button>
+      <span id="graph-stats" class="muted small"></span>
+    </div>
+    <div class="hint" id="canvas-hint">Drag blocks in from the left · click a right dot, then a left dot, to wire · drag the background to pan · scroll to zoom · press ? for shortcuts</div>
+    <svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Model graph"></svg>
+    <div id="empty-canvas" class="empty" hidden>
+      <p><b>Empty graph.</b> Add an <i>Input</i> block, then drag layers in from the palette, pick an example, or ask the copilot.</p>
+    </div>
   </section>
-  <aside id="inspector">
-    <h3>Inspector</h3><div id="inspect-body" class="muted">Select a block.</div>
-    <h3>Diagnostics</h3><div id="diags" class="muted">–</div>
-    <h3>Cost</h3><div id="cost" class="muted">–</div>
-    <h3>Copilot</h3>
-    <textarea id="copilot-input" rows="2" placeholder="e.g. small CNN for 10 image classes"></textarea>
-    <button id="btn-copilot">Ask copilot</button><div id="copilot-log" class="muted"></div>
-    <h3>Generated code</h3><pre id="code">–</pre>
-    <button id="btn-export">Export + prove equivalence</button><div id="export-out" class="muted"></div>
+  <aside id="inspector" aria-label="Inspector">
+    <details open><summary>Inspector</summary><div id="inspect-body" class="muted">Select a block.</div></details>
+    <details open><summary>Diagnostics</summary><div id="diags" class="muted">–</div></details>
+    <details open><summary>Cost</summary><div id="cost" class="muted">–</div></details>
+    <details open><summary>Copilot</summary>
+      <textarea id="copilot-input" rows="2" placeholder="e.g. graph attention network for 7 classes, or lstm forecaster for 30 steps"></textarea>
+      <button id="btn-copilot">Ask copilot</button><div id="copilot-log" class="muted"></div>
+    </details>
+    <details open><summary>Generated code</summary><pre id="code">–</pre>
+      <div class="row"><button id="btn-copy-code" class="copy">Copy code</button><button id="btn-export">Export + prove equivalence</button></div>
+      <div id="export-out" class="muted"></div>
+    </details>
   </aside>
 </main>
 
 <main id="tab-guided" class="tabpane" hidden>
   <section class="panel">
     <h2>1. Upload your data</h2>
-    <input type="file" id="csv-file" accept=".csv,.tsv,.txt">
+    <div id="guided-drop" class="drop">Drop a CSV here, or <input type="file" id="csv-file" accept=".csv,.tsv,.txt" aria-label="Choose a CSV file"></div>
     <label>…or try a sample <select id="sample"><option value="">choose a sample dataset</option></select></label>
     <div id="profile"></div>
     <label>Column to predict <select id="target"></select></label>
@@ -59,18 +80,51 @@
     <h2>2. Train</h2>
     <label>Max epochs <input type="number" id="epochs" value="60" min="1" max="500"></label>
     <label>Learning rate <select id="lr"><option value="auto">auto (LR finder)</option><option value="0.01">1e-2</option><option value="0.003">3e-3</option><option value="0.001">1e-3</option><option value="0.0003">3e-4</option></select></label>
-    <button id="btn-train" disabled>Train a model</button>
-    <button id="btn-cancel" disabled>Cancel</button>
-    <div id="stage" class="muted"></div>
+    <div class="row"><button id="btn-train" class="primary" disabled>Train a model</button>
+    <button id="btn-cancel" disabled>Cancel</button></div>
+    <div id="stage" class="muted" role="status" aria-live="polite"></div>
   </section>
   <section class="panel">
     <h2>Training</h2>
     <div id="light" class="light">–</div>
-    <svg id="loss-chart" viewBox="0 0 400 160"></svg>
+    <svg id="loss-chart" viewBox="0 0 400 160" role="img" aria-label="Loss curves"></svg>
     <h3>Update-to-weight ratio per layer (healthy ≈ 1e-3)</h3>
-    <canvas id="heat" width="400" height="120"></canvas>
+    <canvas id="heat" width="400" height="120" aria-label="Update ratio heatmap"></canvas>
     <h2>3. Understand &amp; ship</h2>
     <div id="result"></div>
+  </section>
+</main>
+
+<main id="tab-research" class="tabpane" hidden>
+  <section class="panel rs-setup">
+    <h2>1. Dataset</h2>
+    <div id="rs-drop" class="drop">Drop a CSV here or <button id="rs-browse">browse…</button><input type="file" id="rs-file" accept=".csv,.tsv,.txt,.parquet" hidden></div>
+    <label>…or a sample <select id="rs-sample"><option value="">choose a sample dataset</option></select></label>
+    <div id="rs-card"></div>
+    <h2>2. Research setup</h2>
+    <fieldset><legend>Where the research agents look</legend><div id="rs-sources"></div></fieldset>
+    <label>Time budget <span id="rs-budget-label" class="muted"></span>
+      <input type="range" id="rs-budget" min="30" max="1800" step="30" value="300" aria-label="Time budget in seconds"></label>
+    <label>Max experiment rounds <input type="number" id="rs-rounds" min="1" max="5" value="3"></label>
+    <label class="check"><input type="checkbox" id="rs-approve"> Let me review the plan before experiments start</label>
+    <label class="check"><input type="checkbox" id="rs-llm"> Add Claude as a second critic</label>
+    <div class="row"><button id="rs-start" class="primary" disabled>Start research</button><button id="rs-cancel" disabled>Cancel</button></div>
+    <p class="muted small">The agents: an <b>analyst</b> reads the data, <b>researchers</b> search the literature in parallel, a <b>planner</b> turns evidence into experiments,
+      the <b>experimenter</b> trains them, a <b>critic</b> reflects and proposes the next round, the <b>ensembler</b> combines the best, and the <b>evaluator</b> tests once on held-out data.</p>
+  </section>
+  <section class="panel rs-main">
+    <div id="rs-pipeline" class="pipeline" aria-label="Agent pipeline progress"></div>
+    <div class="rs-cols">
+      <div><h3>Agent thoughts</h3><div id="rs-feed" class="feed" aria-live="polite"></div></div>
+      <div><h3>Leaderboard</h3>
+        <table id="rs-board"><thead><tr><th>rd</th><th>candidate</th><th>status</th><th class="metric">val</th><th>train</th><th>time</th></tr></thead><tbody></tbody></table>
+        <svg id="rs-chart" class="chart" role="img" aria-label="Validation scores"></svg>
+      </div>
+    </div>
+    <details open id="rs-evidence-box"><summary>Evidence (<span id="rs-ev-count">0</span>) and technique scores</summary>
+      <div id="rs-tech"></div><div id="rs-evidence"></div></details>
+    <details open id="rs-plan-box"><summary>Plan</summary><div id="rs-plan" class="muted">Start a run to see the plan.</div></details>
+    <details open id="rs-report-box"><summary>Report</summary><div id="rs-final"></div><div id="rs-report" class="md"></div></details>
   </section>
 </main>
 
@@ -82,10 +136,15 @@
     <pre id="compare-out">–</pre>
   </section>
 </main>
+<div id="toasts" role="status" aria-live="polite"></div>
+<script src="/static/ux.js"></script>
 <script src="/static/samples.js"></script>
+<script src="/static/samples_text.js"></script>
 <script src="/static/engine.js"></script>
 <script src="/static/train.js"></script>
+<script src="/static/research.js"></script>
 <script src="/static/browser_backend.js"></script>
 <script src="/static/app.js"></script>
+<script src="/static/research_ui.js"></script>
 </body>
 </html>

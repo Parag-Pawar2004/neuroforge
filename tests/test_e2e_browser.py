@@ -36,6 +36,7 @@ def browser():
 
 def _page(browser):
     page = browser.new_page(viewport={"width": 1400, "height": 900})
+    page.add_init_script("localStorage.setItem('neuroforge.welcomed', 'true')")  # skip the first-visit dialog
     errors: list[str] = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
@@ -79,10 +80,47 @@ def _guided_flow(page, sample: str, expect: str):
     return page.inner_text("#health")
 
 
+def _research_flow(page, sample: str, budget: str = "60"):
+    page.click(".tab[data-tab=research]")
+    page.select_option("#rs-sample", sample)
+    page.wait_for_function("!document.querySelector('#rs-start').disabled", timeout=30000)
+    page.eval_on_selector(
+        "#rs-budget", f"(e) => {{ e.value = '{budget}'; e.dispatchEvent(new Event('input')); }}"
+    )
+    page.click("#rs-start")
+    page.wait_for_function(
+        "+document.querySelector('#rs-ev-count').textContent > 0", timeout=60000
+    )  # evidence arrives early
+    page.wait_for_selector("#rs-final .tile", timeout=300000)
+    assert page.locator("#rs-pipeline .step.done").count() >= 5
+    assert page.locator("#rs-feed .thought").count() > 3
+    return page.inner_text("#rs-report")
+
+
+def _studio_ux(page):
+    before = page.inner_text("#graph-stats")
+    page.fill("#palette-search", "gcnconv")
+    page.keyboard.press("Enter")
+    assert page.inner_text("#graph-stats") != before
+    page.click("#canvas", position={"x": 500, "y": 600})
+    page.keyboard.press("Control+z")
+    assert page.inner_text("#graph-stats") == before
+    page.keyboard.press("Control+Shift+z")
+    assert page.inner_text("#graph-stats") != before
+    page.keyboard.press("Control+z")
+    page.keyboard.press("?")
+    page.wait_for_selector(".modal")
+    page.keyboard.press("Escape")
+    assert page.locator(".modal").count() == 0
+    page.click("#btn-theme")
+    assert page.eval_on_selector("html", "e => e.dataset.theme") in ("light", "dark")
+
+
 def test_static_bundle_in_chrome(browser):
     page, errors = _page(browser)
     page.goto((ROOT / "site" / "index.html").as_uri())
     assert page.is_visible("#mode-banner")
+    _studio_ux(page)
     _studio_flow(page)
     health = _guided_flow(page, "churn_leaky", "baseline")
     assert "refund_issued" in health and "split by time" in health
@@ -94,6 +132,13 @@ def test_static_bundle_in_chrome(browser):
     page.click(".tab[data-tab=runs]")
     page.wait_for_selector("#runs-table tbody tr")
     assert page.locator("#runs-table tbody tr").count() == 2
+    report = _research_flow(page, "churn")
+    assert "Greedy" in page.inner_text("#rs-feed") and "References" in report
+    report = _research_flow(page, "glyphic_translation")
+    assert "Python app" in report and "MBR" in page.inner_text("#rs-plan")
+    page.reload()  # the Studio graph survives a reload (autosave)
+    page.wait_for_selector("#compile-status.ok")
+    assert page.inner_text("#graph-stats")
     assert not errors, errors
 
 
@@ -129,6 +174,8 @@ def test_server_app_in_chrome(browser, tmp_path):
         health = _guided_flow(page, "churn_leaky", "HistGradientBoosting")
         assert "refund_issued" in health
         assert page.locator("#result a.dl:has-text('ONNX')").count() == 1
+        report = _research_flow(page, "support_tickets", "45")
+        assert "TF-IDF" in report and page.locator("#rs-final a.dl:has-text('REPORT.md')").count() == 1
         assert not errors, errors
     finally:
         proc.terminate()

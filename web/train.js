@@ -932,7 +932,82 @@ if __name__ == "__main__":
     return out;
   }
 
-  const api = {parseCSV, profileTable, publicProfile, detectRoles, healthCheck, runGuided, score, Network, advise, trafficLight, rng};
+
+  // ------------------------------------------------------------------ research: train several candidates on one split
+  async function researchTabular({table, target, candidates, next, epochs = 80, seed = 0, onEvent, shouldStop, deadline}) {
+    const emit = onEvent || (() => {}), stop = shouldStop || (() => false), until = deadline || Infinity;
+    const keep = range(table.n).filter(i => table.cols[target][i] !== null);
+    const t2 = {columns: table.columns, n: keep.length, cols: Object.fromEntries(table.columns.map(c => [c, keep.map(i => table.cols[c][i])]))};
+    const prof = profileTable(t2, target), roles = detectRoles(prof), task = prof.task;
+    const cols = Object.fromEntries(prof.columns.map(c => [c.name, c._vals]));
+    const dateCols = Object.values(roles).filter(r => r.role === "date").map(r => r.name);
+    const yRaw = cols[target].map(String), classes = task === "regression" ? [] : [...new Set(yRaw)].sort();
+    const split = makeSplit(t2.n, yRaw, task !== "regression", seed, dateCols.length ? cols[dateCols[0]] : null);
+    const feats = Object.values(roles).filter(r => ["numeric", "categorical", "boolean"].includes(r.role)).map(r => r.name);
+    if (!feats.length) throw new Error("no usable feature columns after automatic role detection");
+    let tMean = 0, tStd = 1;
+    if (task === "regression") {
+      const v = split.train.map(i => cols[target][i]); tMean = v.reduce((a, b) => a + b, 0) / v.length;
+      tStd = Math.sqrt(v.reduce((a, b) => a + (b - tMean) ** 2, 0) / v.length) || 1;
+    }
+    const enc = idx => (task === "regression" ? Float32Array.from(idx.map(i => (cols[target][i] - tMean) / tStd)) : Int32Array.from(idx.map(i => classes.indexOf(yRaw[i]))));
+    const yTr = enc(split.train), yVa = enc(split.val), yTe = enc(split.test);
+    const prep = fitPreprocessor(cols, split.train, roles), F = prep.feature_names.length;
+    const xTr = transform(prep, cols, split.train), xVa = transform(prep, cols, split.val), xTe = transform(prep, cols, split.test);
+    const K = task === "multiclass" ? classes.length : 1;
+    const data = {xTr, yTr, xVa, yVa, F, K}, metric = metricName(task);
+    const baseCfg = {task, epochs, seed, batch_size: Math.min(64, Math.max(8, Math.floor(split.train.length / 10))), lr: 1e-3, weight_decay: 1e-2, warmup_frac: 0.05, grad_clip: 1.0, patience: 15, telemetry_every: 0};
+    const asPred = logits => (task === "regression" ? Array.from(logits) : toProbs(task, logits, K));
+    const results = [];
+    let queue = candidates.slice(), round = 1;
+    while (queue && queue.length) {
+    for (const c of queue) {
+      if (Date.now() > until || stop()) { results.push({...c, status: "skipped"}); emit({stage: "experiment", status: "skipped", id: c.id, label: c.label, round: c.round}); continue; }
+      emit({stage: "experiment", status: "running", id: c.id, label: c.label, round: c.round});
+      const t0 = Date.now();
+      const g = c.kind === "linear" ? E.mlpGraph(F, K, [], {name: "linear"}) : E.mlpGraph(F, K, c.params.hidden || [64, 32], {dropout: c.params.dropout ?? 0.1, residual: !!c.params.residual, name: c.id});
+      const comp = E.compileGraph(g);
+      const cfg = {...baseCfg, epochs: c.params.epochs || epochs, weight_decay: c.params.weight_decay ?? (c.kind === "linear" ? 1e-4 : 1e-2),
+                   lr: c.kind === "linear" ? 1e-2 : findLR(comp, xTr, yTr, baseCfg, F, K).suggested};
+      const res = await train(comp, data, cfg, rec => emit({stage: "experiment", status: "progress", id: c.id, epoch: rec.epoch, val_loss: rec.val_loss}), stop);
+      const out = {...c, status: "ok", seconds: +((Date.now() - t0) / 1000).toFixed(1),
+        val: score(task, Array.from(yVa), res.net.predict(xVa, yVa.length), K), train: score(task, Array.from(yTr), res.net.predict(xTr, yTr.length), K),
+        valPred: asPred(res.net.predict(xVa, yVa.length)), testPred: asPred(res.net.predict(xTe, yTe.length)), graph: comp.graph, epochs_run: res.history.length};
+      out.primary = out.val[metric]; out.train_primary = out.train[metric];
+      results.push(out);
+      emit({stage: "experiment", status: "ok", id: c.id, label: c.label, round: c.round, primary: out.primary, train_primary: out.train_primary,
+            seconds: out.seconds, baseline: !!c.baseline, val: out.val});
+    }
+    queue = next && Date.now() < until && !stop() ? await next(results.map(({valPred, testPred, ...r}) => r), round) : null;
+    round++;
+    }
+    const scorePred = (y, pred) => {
+      if (task === "regression") return {r2: r2(y, pred)};
+      const lab = pred.map(argmax); return {accuracy: lab.filter((p, i) => p === y[i]).length / y.length};
+    };
+    // greedy ensemble selection with replacement (Caruana et al. 2004) on the validation split
+    const ok = results.filter(r => r.status === "ok");
+    const blend = (members, key) => {
+      const ps = members.map(m => m[key]);
+      return task === "regression" ? ps[0].map((_, i) => ps.reduce((a, p) => a + p[i], 0) / ps.length)
+        : ps[0].map((row, i) => row.map((_, k) => ps.reduce((a, p) => a + p[i][k], 0) / ps.length));
+    };
+    const chosen = []; let bestVal = -Infinity;
+    for (let it = 0; it < 15 && ok.length; it++) {
+      let pick = null, pickVal = -Infinity;
+      ok.forEach(r => { const v = scorePred(Array.from(yVa), blend([...chosen, r], "valPred"))[metric]; if (v > pickVal) { pickVal = v; pick = r; } });
+      if (chosen.length && pickVal <= bestVal) break;
+      chosen.push(pick); bestVal = pickVal;
+    }
+    const weights = {}; chosen.forEach(r => weights[r.id] = (weights[r.id] || 0) + 1 / chosen.length);
+    const yT = Array.from(yTe);
+    const testOf = r => scorePred(yT, r.testPred);
+    return {task, metric, classes, split: {train: split.train.length, val: split.val.length, test: split.test.length, method: split.method},
+      results: results.map(({valPred, testPred, ...r}) => ({...r, test: valPred ? testOf({testPred}) : null})),
+      ensemble: chosen.length ? {weights, val: {[metric]: bestVal}, test: scorePred(yT, blend(chosen, "testPred"))} : null};
+  }
+
+  const api = {parseCSV, profileTable, publicProfile, detectRoles, healthCheck, runGuided, researchTabular, score, Network, advise, trafficLight, rng};
   root.NFTrain = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -60,3 +60,22 @@ flowchart TB
 → leakage guards → preprocessing fit on train only → gradient-boosting baseline → recommended graph → compile
 → LR finder → train with telemetry → Advisor → test metrics + bootstrap CI + Integrated Gradients → export +
 equivalence → model card + FastAPI/Docker server → run recorded in SQLite`.
+
+## AutoResearch (v2.2)
+
+```mermaid
+flowchart LR
+  D[(dataset)] --> A[Analyst: DatasetCard]
+  A --> R1[playbook] & R2[arXiv] & R3[OpenAlex] & R4[Semantic Scholar] & R5[Claude web search]
+  R1 & R2 & R3 & R4 & R5 --> P[Planner: technique scores -> candidates + rationale]
+  P -->|optional approval| X[Experimenter]
+  X --> C[Critic: diagnose -> propose]
+  C -->|next round, within budget| X
+  X --> E[Ensembler: ensemble selection / MBR consensus]
+  E --> V[Evaluator: test once] --> REP[report.md / report.json / models]
+```
+
+Agents hand each other typed objects (`agents/card.py`, `research.py`, `planner.py`, `experiment.py`, `critic.py`,
+`orchestrator.py`), and every step is streamed as an event (`/ws/research/{id}`, with polling fallback) to the Research
+tab. `web/research.js` is the browser port. `tests/test_agents.py` checks that it builds the same card, queries, evidence
+ranking and plan as Python. Design notes: [ADR 6](adr/0006-agentic-research.md).
