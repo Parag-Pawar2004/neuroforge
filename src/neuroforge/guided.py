@@ -28,7 +28,7 @@ from neuroforge.engine.lr_finder import find_lr
 from neuroforge.engine.metrics import metric_name, predict_logits, score, to_probs
 from neuroforge.engine.trainer import TrainConfig, TrainData, Trainer, TrainResult
 from neuroforge.ir.schema import Graph
-from neuroforge.recommender import Recommendation, recommend
+from neuroforge.recommender import Recommendation, _out_features, adapt_to_data, recommend
 from neuroforge.report import explain as ex
 from neuroforge.report.model_card import build_model_card
 from neuroforge.report.serve_gen import generate_server
@@ -189,6 +189,10 @@ def run_guided(
     # 5. architecture
     n_classes = len(prep.schema.classes) or 1
     recs = recommend(len(df_tr), prep.n_features, task, n_classes)
+    if graph is not None:
+        graph, adapted = adapt_to_data(graph, prep.n_features, _out_features(task, n_classes))
+        if adapted:
+            emit({"stage": "adapted", "notes": adapted})
     candidates = (
         [Recommendation("Your graph", graph, "provided by you")]
         if graph is not None

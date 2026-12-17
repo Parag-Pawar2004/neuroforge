@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from neuroforge import __version__
 from neuroforge.agents import AutoResearch, analyze_dataset
 from neuroforge.agents.research import SOURCES
+from neuroforge.assistant import SCIENCE_PROBLEMS, TOOLS, chat_turn, llm_available, run_science
 from neuroforge.codegen.equivalence import check_equivalence
 from neuroforge.codegen.export import export_all
 from neuroforge.codegen.source_gen import generate_source
@@ -44,6 +45,7 @@ EXAMPLES_DIR = Path(__file__).resolve().parents[3] / "examples"
 app = FastAPI(title="NeuroForge", version=__version__)
 jobs = JobManager(workers=int(os.environ.get("NEUROFORGE_WORKERS", "1")))
 research_jobs = JobManager(workers=1)  # separate pool: a long research run must not block guided training
+science_jobs = JobManager(workers=1)
 approvals: dict[str, dict[str, Any]] = {}
 _store: RunStore | None = None
 datasets: dict[str, dict[str, Any]] = {}
@@ -86,6 +88,17 @@ class ResearchBody(BaseModel):
     use_llm: bool = False
 
 
+class ChatBody(BaseModel):
+    messages: list[dict[str, Any]]
+    context: dict[str, Any] = {}
+
+
+class ScienceBody(BaseModel):
+    kind: str
+    problem: str
+    steps: int | None = None
+
+
 class ApproveBody(BaseModel):
     remove: list[str] = []
     params: dict[str, dict[str, Any]] = {}
@@ -109,8 +122,82 @@ def _graph(data: dict[str, Any]) -> Graph:
 
 
 @app.get("/api/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "version": __version__}
+def health() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "version": __version__,
+        "mode": "server",
+        "llm": "claude" if llm_available() else "offline",
+        "features": ["onnx", "science", "research_web", "text"],
+    }
+
+
+# --------------------------------------------------------------------------- assistant
+@app.get("/api/assistant/tools")
+def assistant_tools() -> list[dict[str, Any]]:
+    return TOOLS
+
+
+@app.post("/api/chat")
+def chat(body: ChatBody) -> dict[str, Any]:
+    """One Claude tool-use step; the client runs the tools and posts the results back.
+
+    Without ANTHROPIC_API_KEY this answers ``{"offline": true}`` and the client's offline planner takes over.
+    """
+    if not llm_available():
+        return {"offline": True}
+    try:
+        return chat_turn(body.messages, body.context)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:  # network, auth, rate limits: let the client fall back
+        return {"offline": True, "error": f"{type(exc).__name__}: {exc}"}
+
+
+@app.get("/api/science/problems")
+def science_problems() -> dict[str, dict[str, str]]:
+    return SCIENCE_PROBLEMS
+
+
+@app.post("/api/science")
+def start_science(body: ScienceBody) -> dict[str, Any]:
+    from neuroforge.assistant.science import resolve
+
+    try:
+        resolve(body.kind, body.problem)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    sid = "s" + uuid.uuid4().hex[:10]
+
+    def work(job: Job) -> dict[str, Any]:
+        return run_science(body.kind, body.problem, body.steps, job.push, job.cancel.is_set)
+
+    science_jobs.submit(sid, "science", work)
+    return {"science_id": sid}
+
+
+@app.get("/api/science/{sid}")
+def get_science(sid: str, since: int = 0) -> dict[str, Any]:
+    job = science_jobs.jobs.get(sid)
+    if job is None:
+        raise HTTPException(404, "unknown science run")
+    ev = job.since(since)
+    return {
+        "status": job.status,
+        "result": job.result,
+        "error": job.error,
+        "events": ev,
+        "next": since + len(ev),
+    }
+
+
+@app.post("/api/science/{sid}/cancel")
+def cancel_science(sid: str) -> dict[str, str]:
+    job = science_jobs.jobs.get(sid)
+    if job is None:
+        raise HTTPException(404, "unknown science run")
+    job.cancel.set()
+    return {"status": "cancelling"}
 
 
 @app.get("/api/ops")
@@ -181,10 +268,20 @@ def export(body: GraphBody) -> dict[str, Any]:
     report = check_equivalence(module)
     return {
         "directory": str(out),
+        "export_id": out.name,
         "files": {k: str(v) for k, v in files.files.items()},
         "errors": files.errors,
         "equivalence": {"ok": report.ok, "max_abs_diff": report.max_abs_diff, "summary": report.summary()},
     }
+
+
+@app.get("/api/exports/{eid}/{name}")
+def export_file(eid: str, name: str) -> FileResponse:
+    base = (WORKDIR / "exports").resolve()
+    p = (base / Path(eid).name / Path(name).name).resolve()
+    if base not in p.parents or not p.is_file():
+        raise HTTPException(404, "file not found")
+    return FileResponse(p, filename=p.name)
 
 
 @app.post("/api/datasets")
@@ -245,6 +342,13 @@ def start_run(body: RunBody) -> dict[str, Any]:
             "summary": res.summary(),
             "test": res.test_metrics,
             "baseline": res.baseline.metrics,
+            "baseline_name": res.baseline.name,
+            "ci": res.extras.get("ci"),
+            "history": [
+                {k: v for k, v in h.items() if k in ("epoch", "train_loss", "val_loss", "val_metric")}
+                for h in res.train.history
+            ],
+            "graph": res.graph.model_dump(mode="json"),
             "comparison": res.comparison,
             "light": res.light,
             "advice": [a.to_dict() for a in res.advice],
@@ -479,6 +583,11 @@ def copilot(body: CopilotBody) -> dict[str, Any]:
 @app.websocket("/ws/research/{rid}")
 async def ws_research(ws: WebSocket, rid: str) -> None:
     await _stream(ws, research_jobs.jobs.get(rid))
+
+
+@app.websocket("/ws/science/{sid}")
+async def ws_science(ws: WebSocket, sid: str) -> None:
+    await _stream(ws, science_jobs.jobs.get(sid))
 
 
 @app.websocket("/ws/runs/{run_id}")

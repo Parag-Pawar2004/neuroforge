@@ -32,8 +32,9 @@ function showTab(name) {
   document.querySelectorAll(".tab").forEach(t => { const on = t.dataset.tab === name; t.classList.toggle("active", on); t.setAttribute("aria-selected", on); });
   document.querySelectorAll(".tabpane").forEach(p => p.hidden = p.id !== "tab-" + name);
   if (name === "studio") setTimeout(fitView, 0);
+  if (name === "assistant") setTimeout(() => { const i = document.querySelector(".as-box textarea"); if (i) i.focus(); }, 0);
   if (name === "runs") loadRuns().catch(e => UX.toast(UX.friendly(e), "error"));
-  UX.store.set("tab", name);
+  UX.store.set("tab2", name);
 }
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
@@ -92,7 +93,10 @@ function changed(opts = {}) {
   undoStack.last = snap;
   UX.store.set("graph", state.graph);
   render(); updateUndo(); clearTimeout(timer); timer = setTimeout(compile, 150);
+  clearTimeout(notifyTimer); notifyTimer = setTimeout(() => studioListeners.forEach(fn => { try { fn(state.graph); } catch (e) { /* listener errors stay local */ } }), 60);
 }
+const studioListeners = [];
+let notifyTimer = null;
 function updateUndo() { $("#btn-undo").disabled = !undoStack.past.length; $("#btn-redo").disabled = !undoStack.future.length; }
 function undo() { if (!undoStack.past.length) return; undoStack.future.push(snapshot()); state.graph = JSON.parse(undoStack.past.pop()); undoStack.last = snapshot(); state.selected = null; changed({noHistory: true}); }
 function redo() { if (!undoStack.future.length) return; undoStack.past.push(snapshot()); state.graph = JSON.parse(undoStack.future.pop()); undoStack.last = snapshot(); state.selected = null; changed({noHistory: true}); }
@@ -209,7 +213,7 @@ window.addEventListener("keydown", ev => {
   if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName) || document.querySelector(".modal-back")) return;
   const mod = ev.ctrlKey || ev.metaKey, studio = !$("#tab-studio").hidden;
   if (ev.key === "?") { ev.preventDefault(); UX.showHelp(); return; }
-  if (!mod && ["1", "2", "3", "4"].includes(ev.key)) { showTab(["studio", "guided", "research", "runs"][+ev.key - 1]); return; }
+  if (!mod && ["1", "2", "3", "4", "5"].includes(ev.key)) { showTab(["assistant", "studio", "guided", "research", "runs"][+ev.key - 1]); return; }
   if (!studio) return;
   if (mod && ev.key.toLowerCase() === "z") { ev.preventDefault(); ev.shiftKey ? redo() : undo(); }
   else if (mod && ev.key.toLowerCase() === "y") { ev.preventDefault(); redo(); }
@@ -371,10 +375,16 @@ async function init() {
     loadGraph(saved);
     UX.toast("Restored your last Studio graph.", "info", {action: {label: "Load an example instead", run: async () => ex.length && loadGraph(await api("/api/examples/" + ex[0]))}});
   } else if (ex.length) loadGraph(await api("/api/examples/" + ex[0])); else compile();
-  const tab = UX.store.get("tab", "studio");
-  if (tab !== "studio" && document.querySelector(`.tab[data-tab="${tab}"]`)) showTab(tab);
+  const tab = UX.store.get("tab2", "assistant");
+  showTab(document.querySelector(`.tab[data-tab="${tab}"]`) ? tab : "assistant");
   UX.welcome();
 }
+window.NFStudio = {
+  getGraph: () => state.graph,
+  loadGraph: g => loadGraph(g),
+  showTab: name => showTab(name),
+  onChange: fn => studioListeners.push(fn),
+};
 function loadGraph(proj) {
   const g = JSON.parse(JSON.stringify(proj.graph || proj));
   if (!g || !Array.isArray(g.nodes) || !Array.isArray(g.edges)) { UX.toast("That file isn't a NeuroForge graph (.nfproj).", "error"); return; }

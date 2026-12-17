@@ -99,7 +99,8 @@
     ["Ctrl/⌘ + Z", "undo"], ["Ctrl/⌘ + Shift + Z", "redo"], ["Ctrl + Y", "redo (alternative)"], ["Delete / Backspace", "delete the selected block or wire"],
     ["Ctrl/⌘ + D", "duplicate the selected block"], ["F", "fit the graph to the view"], ["L", "tidy the layout"],
     ["/", "search the block palette"], ["Esc", "cancel wiring / deselect / close dialogs"], ["?", "this help"],
-    ["1 · 2 · 3 · 4", "switch tabs (Studio, Guided, Research, Runs)"],
+    ["1 · 2 · 3 · 4 · 5", "switch tabs (Assistant, Studio, Guided, Research, Runs)"],
+    ["Enter / Shift+Enter", "Assistant: send / new line"], ["/ (in the Assistant)", "slash commands: /build /train /research /pinn /code …"],
   ];
   function showHelp() {
     modal("Keyboard shortcuts & tips", body => {
@@ -109,6 +110,7 @@
       ["Drag blocks from the palette onto the canvas, or click them to add.",
        "Click a block's right dot, then another block's left dot, to wire them.",
        "Your Studio graph is saved in this browser automatically.",
+       "Assistant: type / for commands, attach a CSV with the paperclip, and click any suggestion chip.",
        "Research tab: drop a CSV and let the agents read the literature, plan, experiment and report."].forEach(x => h("p", {class: "muted"}, body, x));
     });
   }
@@ -178,7 +180,8 @@
   function welcome() {
     if (store.get("welcomed", false)) return;
     modal("Welcome to NeuroForge", (body, close) => {
-      [["Studio", "Draw a network from blocks (MLPs, CNNs, Transformers, GNNs, Neural ODEs, PINNs). It is type-checked as you go and turned into PyTorch code."],
+      [["Assistant", "Chat with NeuroForge: describe a model, drop in a CSV or ask a question. It builds, checks, trains, explains and exports for you, and shows every step as a live card."],
+       ["Studio", "Draw a network from blocks (MLPs, CNNs, Transformers, GNNs, Neural ODEs, PINNs). It is type-checked as you go and turned into PyTorch code."],
        ["Guided", "Upload a CSV and get a trained, explained model with a health check and an honest baseline."],
        ["Research", "Agents read your dataset, search the literature, plan experiments, train and critique models, build an ensemble and write a cited report."],
        ["Runs", "Compare finished runs side by side."]].forEach(([t, d]) => { const p = h("p", {}, body); h("b", {}, p, t + ": "); p.append(d); });

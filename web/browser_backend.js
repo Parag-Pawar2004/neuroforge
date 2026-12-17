@@ -21,7 +21,11 @@
 
   async function handle(path, body) {
     const url = new URL(path, "http://x"), p = url.pathname, q = url.searchParams;
-    if (p === "/api/health") return {status: "ok", version: "2.2.0", mode: "browser"};
+    if (p === "/api/health") return {status: "ok", version: "2.3.0", mode: "browser", llm: "offline", features: []};
+    if (p === "/api/chat") return {offline: true};
+    if (p === "/api/assistant/tools") return root.NF_DATA.assistant_tools || [];
+    if (p === "/api/science/problems") return root.NF_DATA.science_problems || {};
+    if (p.startsWith("/api/science")) { const e = new Error("Solving PINNs, Neural ODEs and GNNs needs PyTorch: run the Python app (neuroforge serve)."); e.status = 501; throw e; }
     if (p === "/api/research/sources") return root.NFResearch.sources();
     if (p === "/api/research" && body) {
       const ds = datasets[body.dataset_id] || notFound("unknown dataset_id"), rid = "r" + id();

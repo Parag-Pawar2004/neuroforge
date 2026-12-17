@@ -124,3 +124,31 @@ def cnn_graph(channels: int, size: int, n_classes: int, width: int = 16, name: s
     chain = [n.id for n in nodes]
     edges = [Edge.make(a, b) for a, b in zip(chain, chain[1:], strict=False)]
     return Graph(name=name, inputs=["x"], outputs=["out"], nodes=nodes, edges=edges)
+
+
+def adapt_to_data(graph: Graph, n_features: int, n_outputs: int) -> tuple[Graph, list[str]]:
+    """Fit a user's tabular graph to the encoded data: Input width = features, output width = targets.
+
+    One-hot encoding makes the network's input wider than the raw column count, which a newcomer cannot be
+    expected to know, so the sizes are set for them and every change is reported. Non-tabular inputs are refused
+    with an explanation instead of failing deep inside PyTorch.
+    """
+    g = Graph.from_dict(graph.model_dump(mode="json"))
+    notes: list[str] = []
+    inputs = [n for n in g.nodes if n.op == "Input"]
+    if len(inputs) != 1 or len(inputs[0].params.get("shape", [])) != 1:
+        shapes = ", ".join(str(n.params.get("shape")) for n in inputs)
+        raise ValueError(
+            f"this model expects inputs shaped {shapes}, but the data is a table of {n_features} encoded features; "
+            "use a model with one flat Input (an MLP), or let NeuroForge pick the architecture"
+        )
+    inp = inputs[0]
+    if inp.params["shape"] != [n_features]:
+        notes.append(f"input {inp.id}: {inp.params['shape'][0]} -> {n_features} features (after encoding)")
+        inp.params["shape"] = [n_features]
+    for oid in g.outputs:
+        out = next(n for n in g.nodes if n.id == oid)
+        if out.op == "Dense" and out.params.get("out_features") != n_outputs:
+            notes.append(f"output {oid}: {out.params.get('out_features')} -> {n_outputs} unit(s)")
+            out.params["out_features"] = n_outputs
+    return g, notes

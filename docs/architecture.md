@@ -79,3 +79,11 @@ Agents hand each other typed objects (`agents/card.py`, `research.py`, `planner.
 `orchestrator.py`), and every step is streamed as an event (`/ws/research/{id}`, with polling fallback) to the Research
 tab. `web/research.js` is the browser port. `tests/test_agents.py` checks that it builds the same card, queries, evidence
 ranking and plan as Python. Design notes: [ADR 6](adr/0006-agentic-research.md).
+
+## Assistant (v2.3)
+
+The chat ([docs/assistant.md](assistant.md), [ADR 7](adr/0007-chat-assistant-client-side-tools.md)) sits on top of
+everything above. A planner (Claude through `/api/chat`, or the offline `web/agent.js`) turns a message into tool calls;
+`web/assistant.js` executes them against the same `/api/*` routes the Studio uses, renders each result as a card and
+feeds a compact JSON summary back to the planner. The Studio and the chat share one current model (`window.NFStudio`),
+so a model built in the chat opens on the canvas and an edit on the canvas is what the chat trains next.

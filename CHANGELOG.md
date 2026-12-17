@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.3.0
+
+### Added
+- **The Assistant**, a chat-first landing tab ([docs/assistant.md](docs/assistant.md), [ADR 7](docs/adr/0007-chat-assistant-client-side-tools.md)):
+  - 16 tools (build, edit, load example, compile, fix, code, explain, list blocks, load dataset, set target, train,
+    AutoResearch, solve science problems, export, compare runs, open Studio), each rendered as a live card:
+    graph drawings with shapes, diagnostics with *Apply fix*, highlighted code, data profiles, live loss curves,
+    agent timelines and leaderboards, PINN heatmaps, Neural ODE forecasts and GNN-vs-baseline bars;
+  - Claude tool use through `/api/chat` when `ANTHROPIC_API_KEY` is set, with an automatic fallback to an offline
+    planner (`web/agent.js`) that also powers the zero-install demo;
+  - precise, compiler-checked model edits: deeper/shallower, wider/narrower, Dropout, LayerNorm/BatchNorm, residual
+    skips, activation swaps, input/output sizes;
+  - conversations saved in the browser, a workspace panel (current model, data, last run), slash commands,
+    file attachments and drag-and-drop, suggestion chips, stop button, plain-English glossary of 28 concepts.
+- `neuroforge.assistant`: tool catalogue, Claude turn with message sanitising and trimming, and science jobs.
+- Server API: `/api/chat`, `/api/assistant/tools`, `/api/science` (+ `/{id}`, `/cancel`, `/problems`, `/ws/science/{id}`),
+  `/api/exports/{id}/{file}`; `/api/health` reports the planner and features; run results include history, CI, graph
+  and the baseline's name.
+- Training a user-built tabular model fits its input and output widths to the encoded data and reports the change
+  (`recommender.adapt_to_data`, mirrored in the browser).
+- Tests: `tests/test_assistant.py` (catalogue, Claude turn with a fake client, science jobs, routes, 30 planner
+  routings and 19 graph edits under Node) and an Assistant flow in both real-browser tests.
+
+### Changed
+- The Assistant is the default tab; keyboard shortcuts 1-5 now include it.
+
 ## 2.2.0
 
 ### Added

@@ -27,6 +27,8 @@ SCRIPTS = [
     "browser_backend.js",
     "app.js",
     "research_ui.js",
+    "agent.js",
+    "assistant.js",
 ]
 
 
@@ -51,8 +53,16 @@ def refresh_data() -> dict:
     ]
     attrs = sorted({a for a in dir(nn.Module) + dir(nn.ModuleDict) if not a.startswith("_")})
     from neuroforge.agents.research import playbook
+    from neuroforge.assistant import SCIENCE_PROBLEMS, TOOLS
 
-    data = {"ops": ops, "module_attrs": attrs, "preludes": PRELUDES, "playbook": playbook()}
+    data = {
+        "ops": ops,
+        "module_attrs": attrs,
+        "preludes": PRELUDES,
+        "playbook": playbook(),
+        "assistant_tools": TOOLS,
+        "science_problems": SCIENCE_PROBLEMS,
+    }
     DATA.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
     write_sample_text()
     return data

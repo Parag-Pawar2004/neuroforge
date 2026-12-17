@@ -1,4 +1,260 @@
 {
+ "assistant_tools": [
+  {
+   "description": "Design a neural network from a plain-English description and make it the current model. Covers MLPs, CNNs, Transformers, LSTM/GRU, GNNs (GCN/GAT/GIN/SAGE), Neural ODEs and PINNs. The compiler validates the result and repairs it with diagnostics, up to 3 attempts.",
+   "input_schema": {
+    "properties": {
+     "request": {
+      "description": "What to build, with sizes if known, e.g. 'GAT for 7 classes, 20 nodes'.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "request"
+    ],
+    "type": "object"
+   },
+   "name": "build_model"
+  },
+  {
+   "description": "Make one precise edit to the current model: deeper/shallower (hidden layers), wider/narrower (x2 / /2), add or remove Dropout, add LayerNorm/BatchNorm, remove normalization, add residual skips, change the activation (value = ReLU, GELU, SiLU, Mish, LeakyReLU, Tanh, Sigmoid), set the number of outputs or input features (value = integer).",
+   "input_schema": {
+    "properties": {
+     "action": {
+      "enum": [
+       "deeper",
+       "shallower",
+       "wider",
+       "narrower",
+       "add_dropout",
+       "remove_dropout",
+       "add_layernorm",
+       "add_batchnorm",
+       "remove_norm",
+       "residual",
+       "set_activation",
+       "set_outputs",
+       "set_inputs"
+      ],
+      "type": "string"
+     },
+     "value": {
+      "description": "activation name or a count, when the action needs one",
+      "type": [
+       "string",
+       "number",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "type": "object"
+   },
+   "name": "edit_model"
+  },
+  {
+   "description": "Load a ready-made example project as the current model (call list_blocks or see context.examples for names).",
+   "input_schema": {
+    "properties": {
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "name": "load_example"
+  },
+  {
+   "description": "Type-check the current model: shapes on every edge, parameters, FLOPs, memory, fusions and Rust-style diagnostics with fixes.",
+   "input_schema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "compile_model"
+  },
+  {
+   "description": "Apply the compiler's machine-applicable fix for a diagnostic (default: the first one that has a fix).",
+   "input_schema": {
+    "properties": {
+     "index": {
+      "description": "0-based index among diagnostics that have a fix",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "apply_fix"
+  },
+  {
+   "description": "Show the readable, standalone PyTorch source the compiler generates for the current model.",
+   "input_schema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "show_code"
+  },
+  {
+   "description": "Explain a building block (e.g. Dropout, TransformerBlock, GATConv) or the current model in plain English.",
+   "input_schema": {
+    "properties": {
+     "topic": {
+      "description": "an op name, or 'model' for the current model",
+      "type": "string"
+     }
+    },
+    "required": [
+     "topic"
+    ],
+    "type": "object"
+   },
+   "name": "explain"
+  },
+  {
+   "description": "List the available building blocks (ops), optionally for one category, and the example projects.",
+   "input_schema": {
+    "properties": {
+     "category": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "list_blocks"
+  },
+  {
+   "description": "Load a dataset for training: a built-in sample (context.samples) or the file the user attached. Profiles it, detects the task and column roles, and runs leakage and health checks.",
+   "input_schema": {
+    "properties": {
+     "sample": {
+      "description": "sample id; omit to use the user's attached file",
+      "type": "string"
+     },
+     "target": {
+      "description": "column to predict, if known",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "load_dataset"
+  },
+  {
+   "description": "Choose which column of the loaded dataset to predict.",
+   "input_schema": {
+    "properties": {
+     "column": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "column"
+    ],
+    "type": "object"
+   },
+   "name": "set_target"
+  },
+  {
+   "description": "Train on the loaded dataset with live telemetry: an honest gradient-boosting baseline first, an LR finder, early stopping, gradient-health Advisor, test metrics with confidence intervals, feature importance and downloads. use_current_model=true trains the current graph, otherwise the recommender picks an architecture.",
+   "input_schema": {
+    "properties": {
+     "epochs": {
+      "maximum": 500,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "lr": {
+      "description": "learning rate; null = LR finder",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "use_current_model": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "name": "train_model"
+  },
+  {
+   "description": "Run the AutoResearch agents on the loaded dataset: analyst, literature research, planner, experiments over several rounds, critic, ensembler and a held-out evaluation with a cited report.",
+   "input_schema": {
+    "properties": {
+     "budget_s": {
+      "maximum": 3600,
+      "minimum": 30,
+      "type": "integer"
+     },
+     "rounds": {
+      "maximum": 5,
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "auto_research"
+  },
+  {
+   "description": "Solve a scientific-ML problem end to end and plot the result: kind='pinn' (problem: heat_1d, burgers_1d, poisson_2d, oscillator, inverse_oscillator), kind='ode' (problem: lotka_volterra, pendulum, spiral), kind='gnn' (problem: community, karate, community_graphs). Needs the Python app.",
+   "input_schema": {
+    "properties": {
+     "kind": {
+      "enum": [
+       "pinn",
+       "ode",
+       "gnn"
+      ],
+      "type": "string"
+     },
+     "problem": {
+      "type": "string"
+     },
+     "steps": {
+      "maximum": 20000,
+      "minimum": 50,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "kind",
+     "problem"
+    ],
+    "type": "object"
+   },
+   "name": "solve_science"
+  },
+  {
+   "description": "Export the current model (.py, and on the server also .safetensors, .pt2, ONNX) and prove the exports are numerically equal.",
+   "input_schema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "export_model"
+  },
+  {
+   "description": "Compare the two most recent finished training runs: metrics, config and graph differences.",
+   "input_schema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "compare_runs"
+  },
+  {
+   "description": "Open the current model in the visual Studio canvas for drag-and-drop editing.",
+   "input_schema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "open_studio"
+  }
+ ],
  "module_attrs": [
   "T_destination",
   "add_module",
@@ -1758,5 +2014,25 @@
   "SelfAttention": "\nclass SelfAttention(nn.Module):\n    \"\"\"Multi-head self-attention over a [B, T, D] sequence.\"\"\"\n\n    def __init__(self, dim: int, heads: int) -> None:\n        super().__init__()\n        self.attn = nn.MultiheadAttention(dim, heads, batch_first=True)\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        return self.attn(x, x, x, need_weights=False)[0]\n",
   "Sine": "\nclass Sine(nn.Module):\n    \"\"\"sin(w0 * x): the SIREN activation for smooth signals and physics-informed networks.\"\"\"\n\n    def __init__(self, w0: float) -> None:\n        super().__init__()\n        self.w0 = w0\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        return torch.sin(self.w0 * x)\n",
   "TransformerBlock": "\nclass TransformerBlock(nn.Module):\n    \"\"\"Pre-norm Transformer encoder block (attention + MLP, both residual) over [B, T, D].\"\"\"\n\n    def __init__(self, dim: int, heads: int, mlp_ratio: int, dropout: float) -> None:\n        super().__init__()\n        self.norm1 = nn.LayerNorm(dim)\n        self.attn = nn.MultiheadAttention(dim, heads, dropout=dropout, batch_first=True)\n        self.norm2 = nn.LayerNorm(dim)\n        self.mlp = nn.Sequential(\n            nn.Linear(dim, dim * mlp_ratio),\n            nn.GELU(),\n            nn.Dropout(dropout),\n            nn.Linear(dim * mlp_ratio, dim),\n        )\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        h = self.norm1(x)\n        x = x + self.attn(h, h, h, need_weights=False)[0]\n        return x + self.mlp(self.norm2(x))\n"
+ },
+ "science_problems": {
+  "gnn": {
+   "community": "Node classification on a stochastic block model, 40 labelled nodes",
+   "community_graphs": "Graph classification: one vs two communities",
+   "karate": "Zachary's karate club, 4 labelled nodes"
+  },
+  "ode": {
+   "cubic_spiral": "Cubic spiral (stiff-ish nonlinear dynamics)",
+   "linear_spiral": "Linear spiral (sanity check: the DMD baseline should do well)",
+   "lotka_volterra": "Predator-prey dynamics; learn the vector field, forecast the unseen 25%",
+   "pendulum": "Damped nonlinear pendulum"
+  },
+  "pinn": {
+   "burgers_1d": "Viscous Burgers equation with a near-shock (Cole-Hopf exact reference)",
+   "damped_oscillator": "Damped harmonic oscillator x'' + 2\u03b6\u03c9 x' + \u03c9\u00b2 x = 0",
+   "heat_1d": "Heat equation u_t = a u_xx on a rod (exact solution known)",
+   "inverse_oscillator": "Inverse problem: learn the damping ratio \u03b6 from 40 noisy measurements",
+   "poisson_2d": "Poisson equation on a square (exact solution known)"
+  }
  }
 }

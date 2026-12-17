@@ -44,6 +44,7 @@ def _page(browser):
 
 
 def _studio_flow(page):
+    page.click(".tab[data-tab=studio]")
     page.wait_for_selector("#compile-status.ok", timeout=20000)
     assert page.locator("#example-list button").count() == 12
     for name, block in (
@@ -97,7 +98,40 @@ def _research_flow(page, sample: str, budget: str = "60"):
     return page.inner_text("#rs-report")
 
 
+def _chat(page, text: str, timeout: int = 240000) -> str:
+    """Send one Assistant message and wait until the turn finishes; returns the reply's text."""
+    page.click(".tab[data-tab=assistant]")
+    n = page.locator(".as-msg.bot").count()
+    page.fill(".as-box textarea", text)
+    page.keyboard.press("Enter")
+    page.wait_for_function(f"document.querySelectorAll('.as-msg.bot').length > {n}")
+    page.wait_for_function("!document.querySelector('.as-send').classList.contains('stop')", timeout=timeout)
+    return page.locator(".as-msg.bot").last.inner_text()
+
+
+def _assistant_flow(page):
+    page.click(".tab[data-tab=assistant]")
+    assert page.locator(".as-card").count() == 6  # welcome suggestions
+    reply = _chat(page, "Build a small CNN for 4 classes of images and show me the code")
+    assert "convolutional network" in reply and "class Model(nn.Module)" in reply
+    assert page.locator(".as-msg.bot").last.locator(".as-step.ok").count() == 3
+    reply = _chat(page, "make it deeper and use GELU")
+    assert "still compiles" in reply
+    reply = _chat(page, "load the broken_skip example and fix it")
+    assert "compiles now" in reply and page.locator(".as-msg.bot").last.locator(".as-step.fail").count() == 0
+    reply = _chat(page, "what is overfitting?")
+    assert "memorised" in reply
+    reply = _chat(page, "train on the churn sample")
+    assert "baseline" in reply and page.locator(".as-msg.bot").last.locator(".nf-chart").count() >= 1
+    assert "churn.csv" in page.inner_text(".as-ws")
+    _chat(page, "/code")  # slash command
+    assert page.locator(".as-list .as-item").count() == 1  # the conversation was saved
+    page.click(".as-new")
+    assert page.locator(".as-card").count() == 6
+
+
 def _studio_ux(page):
+    page.click(".tab[data-tab=studio]")
     before = page.inner_text("#graph-stats")
     page.fill("#palette-search", "gcnconv")
     page.keyboard.press("Enter")
@@ -120,6 +154,8 @@ def test_static_bundle_in_chrome(browser):
     page, errors = _page(browser)
     page.goto((ROOT / "site" / "index.html").as_uri())
     assert page.is_visible("#mode-banner")
+    assert page.is_visible("#tab-assistant")  # the Assistant is the landing tab
+    _assistant_flow(page)
     _studio_ux(page)
     _studio_flow(page)
     health = _guided_flow(page, "churn_leaky", "baseline")
@@ -131,7 +167,7 @@ def test_static_bundle_in_chrome(browser):
     _guided_flow(page, "houses", "R²")
     page.click(".tab[data-tab=runs]")
     page.wait_for_selector("#runs-table tbody tr")
-    assert page.locator("#runs-table tbody tr").count() == 2
+    assert page.locator("#runs-table tbody tr").count() == 3  # two Guided runs + one from the Assistant
     report = _research_flow(page, "churn")
     assert "Greedy" in page.inner_text("#rs-feed") and "References" in report
     report = _research_flow(page, "glyphic_translation")
@@ -170,6 +206,10 @@ def test_server_app_in_chrome(browser, tmp_path):
         page, errors = _page(browser)
         page.goto(f"http://127.0.0.1:{port}/")
         assert page.is_hidden("#mode-banner")
+        reply = _chat(page, "run a GNN on the karate club")
+        assert "carries real signal" in reply and page.locator(".nf-bars").count() >= 1
+        reply = _chat(page, "learn the unknown damping from noisy measurements")
+        assert "recovered the unknown constant" in reply
         _studio_flow(page)
         health = _guided_flow(page, "churn_leaky", "HistGradientBoosting")
         assert "refund_issued" in health

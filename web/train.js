@@ -865,6 +865,15 @@ if __name__ == "__main__":
 
     const recs = E.recommend(split.train.length, F, task, Math.max(classes.length, 1));
     emit({stage: "recommend", options: recs.map(r => ({name: r.name, reason: r.reason}))});
+    if (graph) {  // fit a user's tabular graph to the encoded data (mirrors recommender.adapt_to_data)
+      graph = JSON.parse(JSON.stringify(graph));
+      const ins = graph.nodes.filter(n => n.op === "Input"), notes = [];
+      if (ins.length !== 1 || (ins[0].params.shape || []).length !== 1)
+        throw new Error(`this model expects inputs shaped ${ins.map(n => JSON.stringify(n.params.shape)).join(", ")}, but the data is a table of ${F} encoded features; use a model with one flat Input (an MLP), or let NeuroForge pick the architecture`);
+      if (ins[0].params.shape[0] !== F) { notes.push(`input ${ins[0].id}: ${ins[0].params.shape[0]} -> ${F} features (after encoding)`); ins[0].params.shape = [F]; }
+      graph.outputs.forEach(o => { const n = graph.nodes.find(x => x.id === o); if (n && n.op === "Dense" && n.params.out_features !== outF) { notes.push(`output ${o}: ${n.params.out_features} -> ${outF} unit(s)`); n.params.out_features = outF; } });
+      if (notes.length) emit({stage: "adapted", notes});
+    }
     const chosen = graph ? {name: "Your graph", graph, reason: "provided by you"} : recs[0];
     const comp = E.compileGraph(chosen.graph, split.train.length);
     if (!comp.ok) throw new Error("the graph does not compile: " + comp.diagnostics.filter(d => d.severity === "error").map(d => d.message).join("; "));

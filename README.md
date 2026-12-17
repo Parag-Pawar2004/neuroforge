@@ -9,6 +9,13 @@ physics-informed neural networks (PINNs)**. Every one is a compiler op with shap
 comes with a pure-PyTorch toolkit (adaptive ODE solvers with adjoints, a PINN trainer, sparse message passing) and an
 honest baseline.
 
+**New in 2.3: the Assistant.** NeuroForge now opens on a chat. Say *"build a small CNN for 10 classes"*,
+*"make it deeper"*, *"train on my CSV"*, *"solve the heat equation with a PINN"* or *"what is overfitting?"*, and it
+runs the right tools and shows every step as a live card: graphs with shapes, diagnostics with one-click fixes,
+highlighted code, data health checks, live loss curves, agent timelines, PINN heatmaps and Neural ODE forecasts.
+Claude plans the steps when `ANTHROPIC_API_KEY` is set; otherwise a tested offline planner does, so the chat also
+works in the zero-install browser demo. [docs/assistant.md](docs/assistant.md) has the details.
+
 **New in 2.2: AutoResearch.** Drop in a dataset, and a team of agents takes it from there:
 - an analyst works out the task;
 - research agents read the literature in parallel (offline knowledge base, arXiv, OpenAlex, Semantic Scholar, Claude
@@ -31,7 +38,7 @@ error[NF0203]: shape mismatch at Add: input 0 is [B, 16, 16, 16] but input 1 is 
 
 ## Try it
 
-**In your browser, nothing to install:** open the live demo at `https://<your-user>.github.io/neuroforge/`
+**In your browser, nothing to install:** open the live demo at **https://parag-pawar2004.github.io/neuroforge/**
 (GitHub Pages, published by `.github/workflows/pages.yml`), or just double-click [`site/index.html`](site/index.html).
 The Studio compiles graphs in the browser with a JavaScript port of the compiler that CI checks against the Python one,
 and Guided mode trains tabular models on your CSV, or on a built-in sample, without the data leaving your machine.
@@ -57,7 +64,8 @@ neuroforge ops                                           # every op, grouped by 
 docker compose up                     # same server in a container (set ANTHROPIC_API_KEY for the Claude copilot)
 ```
 
-**The interface** has four tabs:
+**The interface** has five tabs:
+- **Assistant:** chat with NeuroForge; every tool result is a live, clickable card.
 - **Studio:** drag-and-drop canvas, palette search, undo/redo, autosave, shortcuts (press `?`).
 - **Guided:** CSV to a trained, explained model.
 - **Research:** live agent timeline, evidence cards, technique scoreboard, plan review, leaderboard and report.
@@ -86,6 +94,7 @@ It also offers a light/dark theme, toasts in place of silent failures, and keybo
 | **Delivery** | One-click FastAPI + Dockerfile + ONNX + preprocessing bundle with schema validation and a simple drift warning; `.nfproj` sharing |
 | **AutoResearch agents** | `neuroforge.agents`: an analyst, parallel research agents, a planner, an experimenter, a critic (rules + optional Claude, validated), an ensembler (greedy ensemble selection / MBR consensus) and a single test-time evaluator. Typed hand-offs, a wall-clock budget, a cited Markdown/JSON report, plan approval in the UI and a browser port tested to make identical plans ([docs/research-agents.md](docs/research-agents.md), [ADR 6](docs/adr/0006-agentic-research.md)) |
 | **Translation & text** | `neuroforge.text`: Transformer encoder-decoder (char/BPE), label smoothing, checkpoint averaging, epsilon sampling, MBR consensus, translation-memory baseline; chrF++/BLEU tested to match sacreBLEU exactly; TF-IDF / NB-SVM text classifiers |
+| **Assistant** | Chat landing tab with 16 tools rendered as live cards; Claude tool use via `/api/chat` or a tested offline planner; compiler-checked model edits (deeper, wider, Dropout, norms, residual, activation, sizes); live PINN / Neural ODE / GNN solving with plots; conversations saved locally ([docs/assistant.md](docs/assistant.md), [ADR 7](docs/adr/0007-chat-assistant-client-side-tools.md)) |
 | **Copilot** | Sentence → graph/patch (CNN, MLP, Transformer, LSTM/GRU, GNN, Neural ODE, PINN templates). The compiler validates every proposal and feeds diagnostics back for up to 3 retries ([ADR 4](docs/adr/0004-compiler-guards-the-llm.md)). Claude via `ANTHROPIC_API_KEY`, or an offline rule-based fallback |
 | **Experiments** | SQLite run store: IR snapshot + hash, dataset fingerprint, config, seed, git commit, per-epoch history; run comparison with graph/config diff |
 | **UI** | Dependency-free SVG canvas (drag, wire, pan/zoom/fit, live shapes, inline diagnostics with *Apply fix*, generated-code pane, copilot box) and a Guided wizard with sample datasets, live loss curves, an update-ratio heatmap and a traffic light; tested in Chrome with Playwright |
@@ -95,7 +104,8 @@ It also offers a light/dark theme, toasts in place of silent failures, and keybo
 
 | Claim | Result | How |
 |---|---|---|
-| Test suite | **141 tests pass (139 unit/integration + 2 real-browser), 93 % line coverage**, ruff + mypy clean | `pytest --cov=neuroforge` |
+| Test suite | **155 tests pass (153 unit/integration + 2 real-browser), ruff + mypy clean** | `pytest --cov=neuroforge` |
+| Assistant planner + edits | 30 message → tool-plan routings and 19 graph edits (all still compile) checked under Node; both real-browser tests drive full chats | `pytest tests/test_assistant.py tests/test_e2e_browser.py` |
 | Translation metrics = sacreBLEU | chrF++, BLEU and sentence chrF++ identical (|Δ| ≤ 1e-9) on random corpora | `pytest tests/test_agents.py -k sacrebleu` |
 | Browser agents = Python agents | same dataset card, queries, evidence ranking, technique scores and plan (incl. every rationale sentence) on 6 datasets | `pytest tests/test_agents.py -k browser` |
 | Random valid graphs compile and meta-inferred shapes equal the real forward pass | **1,500 / 1,500** Hypothesis graphs across six families: MLP, CNN, attention, Transformer/RNN/ODE sequences, GNNs, PINN-style sine/Fourier nets | `NF_FUZZ_EXAMPLES=1500 pytest tests/test_compiler.py -k fuzz_valid` |
@@ -167,17 +177,21 @@ src/neuroforge/
   graphs/                        # sparse message passing, GNN models, datasets, trainers
   agents/                        # AutoResearch: analyst, researchers, planner, experimenter, critic, orchestrator, playbook.json
   text/                          # translation + text: metrics (chrF++/BLEU), tokenizers, seq2seq, MBR, synthetic datasets
+  assistant/                     # chat Assistant: tool catalogue, Claude tool-use turn, science jobs (PINN/ODE/GNN)
   copilot/ recommender.py templates.py guided.py store.py cli.py
   server/                        # FastAPI app, job manager, WebSocket telemetry
-web/                             # UI (index.html, app.js, research_ui.js, ux.js, style.css), JS compiler port, browser agents
+web/                             # UI (index.html, assistant.js, agent.js, app.js, research_ui.js, ux.js, style.css), JS compiler port, browser agents
 examples/*.nfproj                # MLPs, CNN, ResNet-ish, attention, Transformer, LSTM, GCN+GAT, GIN, PINN, Neural ODE, a broken skip
-tests/  benchmarks/  docs/       # property-based + golden + parity + e2e tests, benchmarks, architecture, error codes, 6 ADRs
+tests/  benchmarks/  docs/       # property-based + golden + parity + e2e tests, benchmarks, architecture, error codes, 7 ADRs
 ```
 
 ## Honest limitations
 
 * **Studio is vanilla JS + SVG, not React Flow.** It is dependency-free; Playwright tests drive both the static bundle and
-  the server app in Chrome, but only Chromium is tested (not Firefox/Safari), and there is no undo/redo yet.
+  the server app in Chrome, but only Chromium is tested (not Firefox/Safari).
+* **The offline Assistant planner is a rule-based grammar.** It handles the common phrasings it is tested on and says
+  when it isn't sure; free-form multi-step requests are best with Claude (`ANTHROPIC_API_KEY`). Claude tool use was
+  tested with a fake client, not against the live API, in the authoring sandbox.
 * **The browser demo is a subset:** a linear baseline instead of gradient boosting, permutation importance instead of
   Integrated Gradients, MLP-only training, no ONNX/.pt2 export, and the offline copilot. The page states this.
 * **Image *folders*, text columns and transfer learning (`PretrainedBackbone`) are not implemented.** Images work as tensors
