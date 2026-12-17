@@ -556,9 +556,30 @@ window.NF_DATA = {"assistant_tools":[{"description":"Design a neural network fro
       ta.remove();
     }
   }
+  // Inside a claude.ai artifact the frame cannot download directly: files go through the host's "downloads"
+  // capability, whose allowlist has no .py/.nfproj, so those are offered as .txt/.json.
+  const hosted = () => !!(root.claude && typeof root.claude.use === "function");
+  let dlNs = null;
+  const dlCap = () => dlNs || (dlNs = Promise.resolve().then(() => root.claude.use("downloads")).catch(() => null));
+  const SAVE_OK = /\.(txt|json|md|csv|html|svg|zip|pdf|png|jpe?g|xlsx|docx)$/i;
+  async function hostSave(name, data) {
+    const d = await dlCap();
+    if (!d) { toast("Saving files isn't available in this view; use the Copy buttons instead.", "warn"); return; }
+    const fn = SAVE_OK.test(name) ? name : name + (/\.(nfproj|json)$/i.test(name) ? ".json" : ".txt");
+    try { await d.save({filename: fn, data}); toast(`Saved ${fn}.`, "ok", {ms: 2500}); }
+    catch (e) { if (e && e.code !== "declined") toast(`Couldn't save ${fn}: ${e.message || e.code}`, "error"); }
+  }
   function downloadText(name, text, type = "text/plain") {
+    if (hosted()) { hostSave(name, text); return; }
     const a = h("a", {href: URL.createObjectURL(new Blob([text], {type})), download: name}, doc.body); a.click(); a.remove();
   }
+  doc.addEventListener("click", ev => {
+    const a = ev.target && ev.target.closest && ev.target.closest("a[download]");
+    if (!a || !hosted() || !a.href) return;
+    ev.preventDefault();
+    fetch(a.href).then(r => r.blob()).then(b => hostSave(a.getAttribute("download") || a.href.split("/").pop() || "file.txt", b))
+      .catch(e => toast("Couldn't read that file: " + friendly(e), "error"));
+  }, true);
 
   // ---------------------------------------------------------------- onboarding
   function welcome() {
