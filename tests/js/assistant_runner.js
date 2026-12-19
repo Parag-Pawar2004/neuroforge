@@ -38,6 +38,13 @@ want("science lotka", tools("forecast the Lotka-Volterra predator prey system", 
 want("science karate", tools("run a GNN on the karate club", base), ["solve_science:gnn/karate"]);
 want("build pinn is a build", tools("build a PINN with fourier features", base), ["build_model", "compile_model"]);
 want("train sample", tools("train on the churn sample", base), ["load_dataset:churn", "train_model"]);
+want("compete sample", tools("run competition mode on the churn sample", base), ["load_dataset:churn", "compete"]);
+want("compete kaggle", tools("make a kaggle submission", withData), ["compete"]);
+want("compete cv words", tools("cross-validate and ensemble the models", withData), ["compete"]);
+want("compete slash", A.plan("/compete auc 10 folds", withData).steps, [{tool: "compete", input: {metric: "auc", folds: 10}}]);
+want("compete args", A.competeArgs("tune with optuna 30 trials, quick, rmse"), {metric: "rmse", tune_trials: 30, fast: true});
+want("compete needs data", A.plan("kaggle", base).steps.length === 0 && /train\.csv/.test(A.plan("kaggle", base).reply), true);
+want("explain cv", tools("what is cross-validation?", base), ["explain:cross-validation"]);
 want("leaky sample", tools("load the leaky churn sample", base), ["load_dataset:churn_leaky"]);
 want("train needs data", A.plan("train a model", base).steps.length === 0 && A.plan("train a model", base).suggestions.length === 3, true);
 want("train current", tools("train my model for 30 epochs", withData), ["train_model:current"]);

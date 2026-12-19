@@ -183,6 +183,53 @@
    "name": "train_model"
   },
   {
+   "description": "Competition mode (Kaggle-style) on the loaded dataset: audit (leaks, duplicates, label noise, train/test shift), K-fold out-of-fold training of a model zoo (gradient boosting, LightGBM/XGBoost/CatBoost if installed, extra trees, random forest, linear, a NeuroForge MLP), optional Optuna tuning, honest ensemble selection (best single vs Caruana vs stacking, scored by cross-fitting), conformal uncertainty, permutation importance, a model card and submission.csv when the user attached a test file (and optionally sample_submission.csv). Use for 'Kaggle', 'competition', 'cross-validation', 'ensemble', 'best possible score', 'submission'.",
+   "input_schema": {
+    "properties": {
+     "cv": {
+      "enum": [
+       "auto",
+       "kfold",
+       "stratified",
+       "group",
+       "time"
+      ],
+      "type": "string"
+     },
+     "fast": {
+      "description": "only the three fastest models",
+      "type": "boolean"
+     },
+     "folds": {
+      "maximum": 20,
+      "minimum": 2,
+      "type": "integer"
+     },
+     "group_col": {
+      "type": "string"
+     },
+     "metric": {
+      "description": "roc_auc, log_loss, pr_auc, accuracy, balanced_accuracy, f1, mcc, qwk, rmse, mae, rmsle, r2, mape, smape; omit for the task default",
+      "type": "string"
+     },
+     "practice": {
+      "description": "no test file: hide 20% of rows as a practice leaderboard to check the CV estimate",
+      "type": "boolean"
+     },
+     "time_col": {
+      "type": "string"
+     },
+     "tune_trials": {
+      "maximum": 200,
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "compete"
+  },
+  {
    "description": "Run the AutoResearch agents on the loaded dataset: analyst, literature research, planner, experiments over several rounds, critic, ensembler and a held-out evaluation with a cited report.",
    "input_schema": {
     "properties": {

@@ -109,6 +109,18 @@ def _chat(page, text: str, timeout: int = 240000) -> str:
     return page.locator(".as-msg.bot").last.inner_text()
 
 
+def _kaggle_files(d):
+    import pandas as pd
+    from sklearn.datasets import load_breast_cancer
+
+    df = load_breast_cancer(as_frame=True).frame.iloc[:, [0, 1, 2, 7, 20, 27, 30]]
+    df.insert(0, "id", range(len(df)))
+    df.iloc[:450].to_csv(d / "train.csv", index=False)
+    df.iloc[450:].drop(columns="target").to_csv(d / "test.csv", index=False)
+    pd.DataFrame({"id": df.id[450:], "target": 0.5}).to_csv(d / "sample_submission.csv", index=False)
+    return [d / "train.csv", d / "test.csv", d / "sample_submission.csv"]
+
+
 def _assistant_flow(page):
     page.click(".tab[data-tab=assistant]")
     assert page.locator(".as-card").count() == 6  # welcome suggestions
@@ -124,6 +136,9 @@ def _assistant_flow(page):
     reply = _chat(page, "train on the churn sample")
     assert "baseline" in reply and page.locator(".as-msg.bot").last.locator(".nf-chart").count() >= 1
     assert "churn.csv" in page.inner_text(".as-ws")
+    reply = _chat(page, "run competition mode, quick")
+    assert "Honest cross-validated" in reply and "practice rows" in reply
+    assert page.locator(".as-msg.bot").last.locator(".as-plan").count() == 1
     _chat(page, "/code")  # slash command
     assert page.locator(".as-list .as-item").count() == 1  # the conversation was saved
     page.click(".as-new")
@@ -210,6 +225,10 @@ def test_server_app_in_chrome(browser, tmp_path):
         assert "carries real signal" in reply and page.locator(".nf-bars").count() >= 1
         reply = _chat(page, "learn the unknown damping from noisy measurements")
         assert "recovered the unknown constant" in reply
+        page.set_input_files(".as-box input[type=file]", [str(p) for p in _kaggle_files(tmp_path)])
+        reply = _chat(page, "make a kaggle submission with AUC, quick")
+        assert "submission.csv" in reply and "ready" in reply
+        assert page.locator(".as-msg.bot").last.locator("a.dl:has-text('submission.csv')").count() == 1
         _studio_flow(page)
         health = _guided_flow(page, "churn_leaky", "HistGradientBoosting")
         assert "refund_issued" in health

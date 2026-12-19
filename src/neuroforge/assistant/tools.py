@@ -154,6 +154,38 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "compete",
+        "description": (
+            "Competition mode (Kaggle-style) on the loaded dataset: audit (leaks, duplicates, label noise, "
+            "train/test shift), K-fold out-of-fold training of a model zoo (gradient boosting, LightGBM/XGBoost/"
+            "CatBoost if installed, extra trees, random forest, linear, a NeuroForge MLP), optional Optuna tuning, "
+            "honest ensemble selection (best single vs Caruana vs stacking, scored by cross-fitting), conformal "
+            "uncertainty, permutation importance, a model card and submission.csv when the user attached a test "
+            "file (and optionally sample_submission.csv). Use for 'Kaggle', 'competition', 'cross-validation', "
+            "'ensemble', 'best possible score', 'submission'."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "metric": {
+                    "type": "string",
+                    "description": "roc_auc, log_loss, pr_auc, accuracy, balanced_accuracy, f1, mcc, qwk, rmse, mae, "
+                    "rmsle, r2, mape, smape; omit for the task default",
+                },
+                "folds": {"type": "integer", "minimum": 2, "maximum": 20},
+                "tune_trials": {"type": "integer", "minimum": 0, "maximum": 200},
+                "fast": {"type": "boolean", "description": "only the three fastest models"},
+                "practice": {
+                    "type": "boolean",
+                    "description": "no test file: hide 20% of rows as a practice leaderboard to check the CV estimate",
+                },
+                "cv": {"type": "string", "enum": ["auto", "kfold", "stratified", "group", "time"]},
+                "group_col": {"type": "string"},
+                "time_col": {"type": "string"},
+            },
+        },
+    },
+    {
         "name": "auto_research",
         "description": (
             "Run the AutoResearch agents on the loaded dataset: analyst, literature research, planner, "
@@ -215,6 +247,9 @@ How to work:
 - Be honest: say when the gradient-boosting baseline wins, when data is too small, or when a leak is suspected.
 - solve_science only works when context.mode is "server"; in the browser demo, build the matching template
   with build_model and explain that training it needs the Python app.
+- For Kaggle/competition requests use compete: it needs a loaded training dataset; a test file and a
+  sample_submission the user attached are used automatically. Report the honest CV score, which combination won,
+  audit warnings (leaks, shift, label noise) and the submission file. Never claim a leaderboard score: only CV.
 - Never invent numbers; quote them from tool results.
 - Keep replies under about 150 words unless the user asks for detail. Markdown is rendered (bold, lists, `code`).
 """

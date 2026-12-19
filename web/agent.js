@@ -57,13 +57,19 @@
     "class imbalance": "**Class imbalance** means one answer is much rarer than the others (say 4% fraud). Accuracy then misleads, so NeuroForge reports per-class metrics and uses class weights.",
     "regularization": "**Regularization** (Dropout, weight decay, early stopping) discourages memorising and helps the model generalise to new data.",
     "ensemble": "An **ensemble** combines several models' predictions. It is usually more accurate and more stable than any single one; the Research agents build one automatically.",
+    "cross-validation": "**Cross-validation** splits the data into K folds; each fold takes a turn as the validation set while the model trains on the rest. You get K scores (their mean and spread) and an **out-of-fold** prediction for every row, which is what competition ensembles are built from.",
+    "out-of-fold": "An **out-of-fold (OOF) prediction** for a row comes from the model that did *not* see that row during cross-validation. Scoring OOF predictions estimates how the model will do on new data, and blending models on OOF predictions avoids fooling yourself.",
+    "conformal prediction": "**Conformal prediction** wraps any model with honest uncertainty: from out-of-fold errors it picks a margin (regression) or a set of classes (classification) that contains the truth for, say, 90% of new rows. NeuroForge checks that coverage on held-out rows.",
+    "competition mode": "**Competition mode** is NeuroForge's Kaggle workflow: audit the data (leaks, duplicates, label noise, train/test shift), K-fold cross-validate a zoo of models, choose between the best model, a Caruana ensemble or stacking by an *honest* score, add conformal uncertainty and importance, then write `submission.csv` and a model card.",
     "autoresearch": "**AutoResearch** is a team of agents: an analyst reads your data, researchers search the literature, a planner designs experiments, an experimenter trains them, a critic proposes the next round, an ensembler combines the best and an evaluator tests once on held-out data.",
   };
   const GLOSSARY_ALIASES = {"overfit": "overfitting", "lr": "learning rate", "epochs": "epoch", "leak": "data leakage", "leakage": "data leakage",
     "validation set": "validation", "test set": "validation", "skip connection": "residual connection", "residual": "residual connection", "resnet": "residual connection",
     "convolutional": "cnn", "lstm network": "rnn", "recurrent": "rnn", "graph neural network": "gnn", "physics-informed": "pinn", "physics informed": "pinn",
     "ode": "neural ode", "perceptron": "mlp", "auto research": "autoresearch", "ensembling": "ensemble", "imbalance": "class imbalance", "gradients": "vanishing gradients",
-    "vanishing": "vanishing gradients", "backprop": "backpropagation", "neural net": "neural network", "boosting": "gradient boosting"};
+    "vanishing": "vanishing gradients", "backprop": "backpropagation", "neural net": "neural network", "boosting": "gradient boosting",
+    "cross validation": "cross-validation", "k-fold": "cross-validation", "kfold": "cross-validation", "oof": "out-of-fold", "out of fold": "out-of-fold",
+    "conformal": "conformal prediction", "kaggle": "competition mode", "compete": "competition mode"};
 
   // ------------------------------------------------------------------ helpers
   const lower = s => String(s || "").toLowerCase();
@@ -273,6 +279,18 @@
     return null;
   }
 
+  /** Competition-mode options mentioned in a sentence: metric, folds, tuning, speed. */
+  function competeArgs(t) {
+    const out = {};
+    const m = t.match(/\b(roc[ _-]?auc|pr[ _-]?auc|auc|log[ _-]?loss|balanced[ _]accuracy|accuracy|f1|qwk|kappa|mcc|rmsle|rmse|mae|mape|smape|r2|r²)\b/);
+    if (m) out.metric = m[1].replace(/[ -]/g, "_").replace("r²", "r2");
+    const f = t.match(/\b(\d+)[- ]?folds?\b/);
+    if (f) out.folds = Math.min(20, Math.max(2, +f[1]));
+    if (/\b(tune|tuning|optuna|hyper ?param\w*|hpo)\b/.test(t)) { const n = t.match(/(\d+)\s*trials?/); out.tune_trials = n ? +n[1] : 20; }
+    if (/\b(fast|quick|quickly)\b/.test(t)) out.fast = true;
+    return out;
+  }
+
   /** Turn one user message into tool steps. ctx: {hasModel, modelOk, hasDataset, columns, target, samples, examples, attachments, mode} */
   function plan(message, ctx = {}) {
     const raw = String(message || "").trim(), t = lower(raw), steps = [];
@@ -286,7 +304,7 @@
       const [, cmd, rest] = slash, arg = raw.replace(/^\/\w+\s*/, "");
       const map = {build: ["build_model", {request: arg || "a small MLP"}], code: ["show_code", {}], fix: ["apply_fix", {}], compile: ["compile_model", {}], check: ["compile_model", {}],
         explain: ["explain", {topic: arg || "model"}], blocks: ["list_blocks", {}], ops: ["list_blocks", {}], export: ["export_model", {}], train: ["train_model", {}],
-        research: ["auto_research", {}], compare: ["compare_runs", {}], studio: ["open_studio", {}], example: ["load_example", {name: arg}], data: ["load_dataset", arg ? {sample: arg} : {}]};
+        research: ["auto_research", {}], compete: ["compete", competeArgs(lower(arg))], kaggle: ["compete", competeArgs(lower(arg))], compare: ["compare_runs", {}], studio: ["open_studio", {}], example: ["load_example", {name: arg}], data: ["load_dataset", arg ? {sample: arg} : {}]};
       if (["pinn", "ode", "gnn"].includes(cmd)) {
         const hit = rest.trim() && SCIENCE.find(s => s.kind === cmd && s.re.test(lower(rest)));
         const problem = hit ? hit.problem : rest.trim().replace(/\s+/g, "_") || SCIENCE_DEFAULT.find(s => s.kind === cmd).problem;
@@ -358,15 +376,22 @@
 
     // 5. other actions
     if (/\b(fix|repair|resolve|correct)\b/.test(t) && !/\bfixed\b/.test(t)) push(at(/\b(fix|repair|resolve|correct)\b/), "apply_fix", {});
-    if (/\b(compile|type-?check|validate|check (it|the model|shapes)|shapes?\b|how many (params|parameters)|parameters|flops)\b/.test(t)) push(at(/compile|check|validate|shape|param|flops/), "compile_model", {});
+    if (/\b(compile|type-?check|validate|check (it|the model|shapes)|shapes?\b|how many (params|parameters)|parameters|flops)\b/.test(t) && !/cross[- ]?validat/.test(t)) push(at(/compile|check|validate|shape|param|flops/), "compile_model", {});
     if (/\b(code|source|pytorch|python file|\.py)\b/.test(t) && !/\bexport\b/.test(t)) push(at(/code|source|pytorch|python|\.py/), "show_code", {});
     if (/\b(export|download|onnx|deploy|ship|save the model)\b/.test(t)) push(at(/export|download|onnx|deploy|ship|save/), "export_model", {});
     if (/\b(blocks|ops|layers are available|available layers|what layers|building blocks|operators|catalog(ue)?)\b/.test(t) && !steps.length) push(0, "list_blocks", {});
     if (/\b(compare|comparison|difference between)\b.*\b(runs?|models?|experiments?)\b/.test(t)) push(at(/compare|comparison|difference/), "compare_runs", {});
     if (/\b(studio|canvas|drag and drop|visual editor|open it|edit it visually)\b/.test(t)) push(at(/studio|canvas|drag|visual|open it/), "open_studio", {});
 
-    const research = /\b(auto ?research|auto ?ml|research|best model|best possible|find the best|search for the best|experiments|agents|literature)\b/.test(t) && !askWhat;
-    const train = /\b(train|fit|learn|predict|classify|forecast)\b/.test(t) && !research && !askWhat;
+    const compete = /\b(kaggle|competitions?|compete|cross[- ]?validat\w*|k[- ]?fold|\d+[- ]fold|out[- ]of[- ]fold|oof|ensembl\w*|stacking|submission(\.csv)?|leaderboard)\b/.test(t) && !askWhat;
+    if (compete) {
+      if (!ctx.hasDataset && !steps.some(s => s.tool === "load_dataset"))
+        return {steps: [], reply: "For Competition mode I need the training data. Attach **train.csv** (add **test.csv** and **sample_submission.csv** to get a submission file), or try a built-in sample:",
+          suggestions: (ctx.samples || []).map(s => `Run Competition mode on the ${s.id.replace(/_/g, " ")} sample`)};
+      push(at(/kaggle|compet|cross|fold|oof|ensembl|stack|submission|leaderboard/) + 1000, "compete", competeArgs(t));
+    }
+    const research = !compete && /\b(auto ?research|auto ?ml|research|best model|best possible|find the best|search for the best|experiments|agents|literature)\b/.test(t) && !askWhat;
+    const train = /\b(train|fit|learn|predict|classify|forecast)\b/.test(t) && !research && !compete && !askWhat;
     if (research || train) {
       if (!ctx.hasDataset && !steps.some(s => s.tool === "load_dataset")) {
         return {steps: steps.filter(s => s.tool !== "build_model").map(({tool, input}) => ({tool, input})),
@@ -394,7 +419,7 @@
       return {steps: [], reply: "I'm not sure what you'd like me to do with that. I can **build** a model from a description, **edit** the current one (\"make it deeper\", \"add dropout\"), **train** it on your data, run **AutoResearch**, **solve** physics and dynamics problems, or **explain** any concept. Try one of these:"};
     }
     steps.sort((a, b) => a.i - b.i);
-    const order = ["load_dataset", "set_target", "load_example", "build_model", "edit_model", "apply_fix", "compile_model", "show_code", "explain", "train_model", "auto_research", "export_model", "compare_runs", "open_studio", "list_blocks"];
+    const order = ["load_dataset", "set_target", "load_example", "build_model", "edit_model", "apply_fix", "compile_model", "show_code", "explain", "train_model", "auto_research", "compete", "export_model", "compare_runs", "open_studio", "list_blocks"];
     const stable = steps.map((s, k) => ({...s, k}));
     stable.sort((a, b) => {  // data before models before checks before training: keep the user's order within a phase
       const pa = order.indexOf(a.tool), pb = order.indexOf(b.tool);
@@ -412,6 +437,7 @@
       "- **Edit it**: _\"make it deeper\"_, _\"add dropout\"_, _\"use GELU\"_, _\"fix it\"_, _\"show the code\"_",
       "- **Train on your data**: attach a CSV, or _\"train on the churn sample\"_",
       "- **Let agents find the best model**: _\"run AutoResearch on the houses sample\"_",
+      "- **Kaggle-style competitions**: attach train.csv, test.csv and sample_submission.csv and say _\"run competition mode with AUC\"_ (cross-validation, ensembles, a data audit and `submission.csv`)",
       ctx.mode === "server" ? "- **Solve science problems**: _\"solve the heat equation with a PINN\"_, _\"forecast the Lotka-Volterra system with a Neural ODE\"_" : "- **Science models**: _\"build a PINN for the heat equation\"_ (solving it needs the Python app)",
       "- **Learn**: _\"what is overfitting?\"_, _\"explain attention\"_",
       "",
@@ -425,7 +451,7 @@
     const s = [];
     if (ctx.running) return ["What does the traffic light mean?", "What is overfitting?"];
     if (ctx.modelErrors) s.push("Fix it", "Why doesn't it compile?");
-    if (ctx.hasDataset && !ctx.hasRun) s.push("Train a model", "Run AutoResearch");
+    if (ctx.hasDataset && !ctx.hasRun) s.push("Train a model", "Run Competition mode", "Run AutoResearch");
     if (ctx.hasRun) s.push("Train the current model", "Compare runs", "Export the model");
     if (ctx.hasModel && !ctx.modelErrors) s.push("Show the code", "Make it deeper", "Add dropout", "Explain this model");
     if (!ctx.hasDataset) s.push("Train on the churn sample");
@@ -463,7 +489,7 @@
   }
   const fmtInt = n => n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e4 ? (n / 1e3).toFixed(1) + "k" : String(n);
 
-  const api = {plan, editModel, blocks, suggestions, helpText, describeModel, findOp, findConcept, GLOSSARY, ACTIVATIONS, fmtInt};
+  const api = {plan, competeArgs, editModel, blocks, suggestions, helpText, describeModel, findOp, findConcept, GLOSSARY, ACTIVATIONS, fmtInt};
   root.NFAgent = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

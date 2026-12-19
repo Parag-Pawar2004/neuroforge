@@ -198,6 +198,86 @@ def cmd_gnn(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_compete(args: argparse.Namespace) -> int:
+    from neuroforge.compete import run_competition
+    from neuroforge.compete.kaggle import download, find_files, submit_command
+
+    train, test, sample, target, id_col = args.train, args.test, args.sample_submission, args.target, args.id
+    if args.kaggle:
+        folder = download(args.kaggle, Path(args.out) / "data")
+        found = find_files(folder, target)
+        train, test, sample = str(found.train), found.test, found.sample
+        target, id_col = target or found.target, id_col or found.id_col
+        print(
+            f"downloaded {args.kaggle}: train={found.train.name} test={getattr(found.test, 'name', None)} "
+            f"sample={getattr(found.sample, 'name', None)} target={target}"
+        )
+    elif train and Path(train).is_dir():
+        found = find_files(train, target)
+        train, test, sample = str(found.train), test or found.test, sample or found.sample
+        target, id_col = target or found.target, id_col or found.id_col
+    if not train or not target:
+        print("give a train file (or a folder / --kaggle COMPETITION) and --target")
+        return 2
+
+    def ev(e: dict) -> None:  # type: ignore[type-arg]
+        st = e.get("stage")
+        if st == "plan":
+            print(f"task {e['task']} | metric {e['metric']['label']} | {e['cv']['note']}")
+            print("models: " + ", ".join(m["label"] for m in e["models"]))
+        elif st == "fold":
+            print(f"   {e['model']:<14} fold {e['fold']}/{e['of']}  {e['score']:.5g}", flush=True)
+        elif st == "model_done":
+            print(
+                f"✔ {e['label']:<36} {e['cv_mean']:.5g} ± {e['cv_std']:.2g}  ({e['seconds']} s)", flush=True
+            )
+        elif st in ("model_failed", "model_skipped"):
+            print(f"✘ {e['model']}: {e.get('error') or e.get('reason')}", flush=True)
+        elif st == "tune_trial":
+            print(f"   trial {e['trial']}: {e['value']:.5g}{' (pruned)' if e['pruned'] else ''}", flush=True)
+        elif st == "ensemble":
+            for o in e["options"]:
+                print(f"   {o['method']:<34} honest {o['honest']:.5g}")
+            print(f"→ chose {e['chosen']['method']}")
+
+    res = run_competition(
+        train,
+        target,
+        test,
+        sample,
+        metric=args.metric,
+        id_col=id_col,
+        folds=args.folds,
+        cv=args.cv,
+        group_col=args.group,
+        time_col=args.time,
+        models=args.models.split(",") if args.models else None,
+        tune_trials=args.tune,
+        time_budget=args.budget,
+        seed=args.seed,
+        fast=args.fast,
+        practice=args.practice,
+        out_dir=args.out,
+        on_event=ev,
+    )
+    print()
+    print(res.summary())
+    if res.practice:
+        print(res.practice["sentence"])
+    for w in res.warnings:
+        print("⚠", w)
+    if res.submission is not None:
+        print(
+            f"wrote {Path(args.out) / 'submission.csv'} ({len(res.submission):,} rows; {res.submission_note})"
+        )
+        if args.kaggle:
+            print(
+                "submit it yourself with:  " + submit_command(args.kaggle, Path(args.out) / "submission.csv")
+            )
+    print(f"model card: {Path(args.out) / 'MODEL_CARD.md'}")
+    return 0
+
+
 def cmd_research(args: argparse.Namespace) -> int:
     import io
 
@@ -323,6 +403,39 @@ def main(argv: list[str] | None = None) -> int:
     rs.add_argument("--seed", type=int, default=0)
     rs.add_argument("--out", default="runs/research")
     rs.set_defaults(fn=cmd_research)
+
+    cp = sub.add_parser(
+        "compete", help="competition mode: CV, tuning, ensembling, audit, uncertainty, submission.csv"
+    )
+    cp.add_argument("train", nargs="?", help="train file, or a folder holding train/test/sample_submission")
+    cp.add_argument("--target", help="column to predict (guessed from sample_submission when possible)")
+    cp.add_argument("--test", help="test file (no target column)")
+    cp.add_argument("--sample-submission", dest="sample_submission", help="sample_submission.csv")
+    cp.add_argument("--kaggle", help="download this Kaggle competition first (needs the kaggle CLI + token)")
+    cp.add_argument(
+        "--metric", help="roc_auc, log_loss, accuracy, f1, qwk, rmse, mae, rmsle, … (default by task)"
+    )
+    cp.add_argument("--id", help="id column (guessed when omitted)")
+    cp.add_argument("--folds", type=int, default=5)
+    cp.add_argument("--cv", default="auto", choices=["auto", "kfold", "stratified", "group", "time"])
+    cp.add_argument("--group", help="group column for group K-fold")
+    cp.add_argument("--time", help="time column for forward-chaining CV")
+    cp.add_argument(
+        "--models",
+        help="comma list from: gbdt, lightgbm, xgboost, catboost, extra_trees, random_forest, linear, nf_mlp",
+    )
+    cp.add_argument("--tune", type=int, default=0, help="Optuna trials for gradient boosting")
+    cp.add_argument("--budget", type=float, default=None, help="time budget in seconds")
+    cp.add_argument("--fast", action="store_true", help="only the three fastest models")
+    cp.add_argument(
+        "--practice",
+        type=float,
+        default=0.0,
+        help="no test file: hide this share of rows as a practice leaderboard",
+    )
+    cp.add_argument("--seed", type=int, default=0)
+    cp.add_argument("--out", default="runs/compete")
+    cp.set_defaults(fn=cmd_compete)
 
     o = sub.add_parser("ops", help="list every op, grouped by category")
     o.set_defaults(fn=cmd_ops)

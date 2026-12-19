@@ -22,6 +22,7 @@ from neuroforge.assistant import SCIENCE_PROBLEMS, TOOLS, chat_turn, llm_availab
 from neuroforge.codegen.equivalence import check_equivalence
 from neuroforge.codegen.export import export_all
 from neuroforge.codegen.source_gen import generate_source
+from neuroforge.compete import METRICS, ZOO, Stopped, plan_competition, run_competition
 from neuroforge.compiler import apply_fix, compile_graph
 from neuroforge.compiler.diagnostics import Fix
 from neuroforge.copilot import default_llm, propose_graph
@@ -46,6 +47,7 @@ app = FastAPI(title="NeuroForge", version=__version__)
 jobs = JobManager(workers=int(os.environ.get("NEUROFORGE_WORKERS", "1")))
 research_jobs = JobManager(workers=1)  # separate pool: a long research run must not block guided training
 science_jobs = JobManager(workers=1)
+compete_jobs = JobManager(workers=1)
 approvals: dict[str, dict[str, Any]] = {}
 _store: RunStore | None = None
 datasets: dict[str, dict[str, Any]] = {}
@@ -99,6 +101,26 @@ class ScienceBody(BaseModel):
     steps: int | None = None
 
 
+class CompeteBody(BaseModel):
+    dataset_id: str
+    target: str
+    test_id: str | None = None
+    sample_id: str | None = None
+    metric: str | None = None
+    id_col: str | None = None
+    folds: int = 5
+    cv: str = "auto"
+    group_col: str | None = None
+    time_col: str | None = None
+    models: list[str] | None = None
+    tune_trials: int = 0
+    time_budget: float | None = None
+    fast: bool = False
+    seed: int = 0
+    plan_only: bool = False
+    practice: float = 0.0
+
+
 class ApproveBody(BaseModel):
     remove: list[str] = []
     params: dict[str, dict[str, Any]] = {}
@@ -128,7 +150,7 @@ def health() -> dict[str, Any]:
         "version": __version__,
         "mode": "server",
         "llm": "claude" if llm_available() else "offline",
-        "features": ["onnx", "science", "research_web", "text"],
+        "features": ["onnx", "science", "research_web", "text", "compete"],
     }
 
 
@@ -198,6 +220,107 @@ def cancel_science(sid: str) -> dict[str, str]:
         raise HTTPException(404, "unknown science run")
     job.cancel.set()
     return {"status": "cancelling"}
+
+
+@app.get("/api/compete/options")
+def compete_options() -> dict[str, Any]:
+    return {
+        "metrics": {k: m.to_dict() for k, m in METRICS.items()},
+        "models": [
+            {"name": c.name, "label": c.label, "family": c.family, "available": c.available}
+            for c in ZOO.values()
+        ],
+    }
+
+
+def _ds_path(did: str | None) -> str | None:
+    if did is None:
+        return None
+    if did not in datasets:
+        raise HTTPException(404, f"unknown dataset_id {did}")
+    return str(datasets[did]["path"])
+
+
+@app.post("/api/compete")
+def start_compete(body: CompeteBody) -> dict[str, Any]:
+    train = _ds_path(body.dataset_id)
+    test, sample = _ds_path(body.test_id), _ds_path(body.sample_id)
+    kw: dict[str, Any] = dict(
+        test=test,
+        sample_submission=sample,
+        metric=body.metric,
+        id_col=body.id_col,
+        folds=body.folds,
+        cv=body.cv,
+        group_col=body.group_col,
+        time_col=body.time_col,
+        models=body.models,
+    )
+    try:
+        plan = plan_competition(train, body.target, tune_trials=body.tune_trials, **kw)  # type: ignore[arg-type]
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if body.plan_only:
+        return {"plan": plan}
+    cid = "c" + uuid.uuid4().hex[:10]
+    out = WORKDIR / "compete" / cid
+
+    def work(job: Job) -> dict[str, Any]:
+        try:
+            res = run_competition(
+                train,
+                body.target,
+                tune_trials=body.tune_trials,
+                time_budget=body.time_budget,
+                seed=body.seed,
+                fast=body.fast,
+                practice=body.practice if body.test_id is None else 0.0,
+                out_dir=out,
+                on_event=job.push,
+                should_stop=job.cancel.is_set,
+                **kw,  # type: ignore[arg-type]
+            )
+        except Stopped:
+            return {"stopped": True}
+        d = res.to_dict()
+        d["card"] = res.card
+        return d
+
+    compete_jobs.submit(cid, "compete", work)
+    return {"compete_id": cid, "plan": plan}
+
+
+@app.get("/api/compete/{cid}")
+def get_compete(cid: str, since: int = 0) -> dict[str, Any]:
+    job = compete_jobs.jobs.get(cid)
+    if job is None:
+        raise HTTPException(404, "unknown competition run")
+    ev = job.since(since)
+    return {
+        "status": job.status,
+        "result": job.result,
+        "error": job.error,
+        "events": ev,
+        "next": since + len(ev),
+    }
+
+
+@app.post("/api/compete/{cid}/cancel")
+def cancel_compete(cid: str) -> dict[str, str]:
+    job = compete_jobs.jobs.get(cid)
+    if job is None:
+        raise HTTPException(404, "unknown competition run")
+    job.cancel.set()
+    return {"status": "cancelling"}
+
+
+@app.get("/api/compete/{cid}/files/{name}")
+def compete_file(cid: str, name: str) -> FileResponse:
+    base = (WORKDIR / "compete").resolve()
+    p = (base / Path(cid).name / Path(name).name).resolve()
+    if base not in p.parents or not p.is_file():
+        raise HTTPException(404, "file not found")
+    return FileResponse(p, filename=p.name)
 
 
 @app.get("/api/ops")
@@ -588,6 +711,11 @@ async def ws_research(ws: WebSocket, rid: str) -> None:
 @app.websocket("/ws/science/{sid}")
 async def ws_science(ws: WebSocket, sid: str) -> None:
     await _stream(ws, science_jobs.jobs.get(sid))
+
+
+@app.websocket("/ws/compete/{cid}")
+async def ws_compete(ws: WebSocket, cid: str) -> None:
+    await _stream(ws, compete_jobs.jobs.get(cid))
 
 
 @app.websocket("/ws/runs/{run_id}")

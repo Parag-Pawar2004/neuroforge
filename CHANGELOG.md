@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.4.0
+
+### Added
+- **Competition mode** (`neuroforge.compete`, `neuroforge compete`, [docs/competition.md](docs/competition.md),
+  [ADR 8](docs/adr/0008-honest-competition-mode.md)): K-fold / stratified / group / time cross-validation with
+  out-of-fold predictions; a model zoo (histogram GBDT, LightGBM, XGBoost, CatBoost when installed, extra trees, random
+  forest, logistic/ridge, a compiled NeuroForge MLP); Optuna TPE tuning with median pruning; best-single vs Caruana
+  ensemble selection vs stacking chosen by a cross-fitted *honest* score; split-conformal intervals and prediction sets
+  with checked coverage; calibration error; leak, duplicate, adversarial-shift and label-issue audit; permutation
+  importance; 16 metrics with aliases; tuned binary thresholds; `submission.csv` matching the sample submission;
+  practice leaderboard; date and text features; Kaggle CLI download helper; competition model card.
+- Server API: `/api/compete` (+ `/{id}`, `/cancel`, `/files/{name}`, `/options`) and `/ws/compete/{id}`.
+- Assistant: a `compete` tool (17 tools), plan card, live fold leaderboard, honest-score table, downloads; the offline
+  planner routes Kaggle / cross-validation / ensemble / submission requests and `/compete`; multiple file attachments;
+  the training file is preferred when several CSVs are attached; glossary entries for CV, OOF, conformal prediction.
+- Browser port `web/compete.js` with its own histogram gradient boosting, checked against scikit-learn metrics.
+- `research/`: a pre-registered experiment notebook (10 experiments, verdict and decision rules) and its builder.
+- `docs/blueprint/`: the v3 blueprint (PDF).
+- Tests: `tests/test_compete.py` and Competition-mode steps in both real-browser tests.
+
 ## 2.3.0
 
 ### Added

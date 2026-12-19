@@ -5,7 +5,7 @@
   if (!root.NF_STATIC) return;
   const E = root.NFEngine, T = root.NFTrain;
   E.init(root.NF_DATA);
-  const datasets = {}, runs = {}, research = {};
+  const datasets = {}, runs = {}, research = {}, compete = {};
   let counter = 0;
   const id = () => (Date.now().toString(36) + (counter++).toString(36)).slice(-8);
   const notFound = msg => { const e = new Error(msg); e.status = 404; throw e; };
@@ -21,11 +21,38 @@
 
   async function handle(path, body) {
     const url = new URL(path, "http://x"), p = url.pathname, q = url.searchParams;
-    if (p === "/api/health") return {status: "ok", version: "2.3.0", mode: "browser", llm: "offline", features: []};
+    if (p === "/api/health") return {status: "ok", version: "2.4.0", mode: "browser", llm: "offline", features: ["compete"]};
     if (p === "/api/chat") return {offline: true};
     if (p === "/api/assistant/tools") return root.NF_DATA.assistant_tools || [];
     if (p === "/api/science/problems") return root.NF_DATA.science_problems || {};
     if (p.startsWith("/api/science")) { const e = new Error("Solving PINNs, Neural ODEs and GNNs needs PyTorch: run the Python app (neuroforge serve)."); e.status = 501; throw e; }
+    if (p === "/api/compete/options") {
+      const C = root.NFCompete;
+      return {metrics: Object.fromEntries(C.METRICS.map(k => { const t = ["binary", "multiclass", "regression"].find(x => { try { C.getMetric(k, x); return true; } catch (e) { return false; } }); return [k, C.getMetric(k, t).dict]; })),
+        models: Object.entries(C.ZOO).map(([name, z]) => ({name, label: z.label, family: z.family, available: true}))};
+    }
+    if (p === "/api/compete" && body) {
+      const ds = datasets[body.dataset_id] || notFound("unknown dataset_id");
+      const test = body.test_id ? (datasets[body.test_id] || notFound("unknown test dataset")).table : null;
+      const sample = body.sample_id ? (datasets[body.sample_id] || notFound("unknown sample dataset")).table : null;
+      if (!ds.table.columns.includes(body.target)) { const e = new Error(`target '${body.target}' is not a column`); e.status = 422; throw e; }
+      const cid = "c" + id(), job = compete[cid] = {id: cid, status: "running", events: [], listeners: [], cancel: false, result: null, error: null};
+      const push = ev => { job.events.push(ev); job.listeners.forEach(l => l(ev)); };
+      setTimeout(async () => {
+        try {
+          job.result = await root.NFCompete.run({train: ds.table, target: body.target, test, sample, metric: body.metric || null, folds: body.folds || 5,
+            models: body.models || null, practice: test ? 0 : (body.practice || 0), seed: body.seed || 0, fast: !!body.fast, onEvent: push, shouldStop: () => job.cancel});
+          job.status = job.cancel ? "cancelled" : "done";
+          if ((body.tune_trials || 0) > 0) push({stage: "note", message: "Optuna tuning needs the Python app; the browser used default settings."});
+        } catch (err) { job.status = job.cancel ? "cancelled" : "failed"; job.error = String(err.message || err); push({stage: "error", message: job.error}); }
+        push({stage: "finished", status: job.status});
+      }, 0);
+      return {compete_id: cid, plan: null};
+    }
+    let cm = p.match(/^\/api\/compete\/([^/]+)\/cancel$/);
+    if (cm) { (compete[cm[1]] || notFound("unknown competition run")).cancel = true; return {status: "cancelling"}; }
+    cm = p.match(/^\/api\/compete\/([^/]+)$/);
+    if (cm) { const j = compete[cm[1]] || notFound("unknown competition run"); return {status: j.status, result: j.result, error: j.error, events: [], next: 0}; }
     if (p === "/api/research/sources") return root.NFResearch.sources();
     if (p === "/api/research" && body) {
       const ds = datasets[body.dataset_id] || notFound("unknown dataset_id"), rid = "r" + id();
@@ -131,6 +158,15 @@
   root.NFBrowser = {
     handle,
     table(did) { return (datasets[did] || notFound("unknown dataset_id")).table; },
+    subscribeCompete(cid, onEvent) {
+      const job = compete[cid] || notFound("unknown competition run");
+      job.events.forEach(onEvent);
+      if (job.status === "running") job.listeners.push(onEvent);
+    },
+    competeFile(cid, name) {
+      const f = compete[cid] && compete[cid].result && compete[cid].result.files[name];
+      return f ? f : null;
+    },
     subscribeResearch(rid, onEvent) {
       const job = research[rid] || notFound("unknown research run");
       job.events.forEach(onEvent);

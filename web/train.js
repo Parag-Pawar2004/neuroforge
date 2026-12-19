@@ -1016,7 +1016,8 @@ if __name__ == "__main__":
       ensemble: chosen.length ? {weights, val: {[metric]: bestVal}, test: scorePred(yT, blend(chosen, "testPred"))} : null};
   }
 
-  const api = {parseCSV, profileTable, publicProfile, detectRoles, healthCheck, runGuided, researchTabular, score, Network, advise, trafficLight, rng};
+  const api = {parseCSV, profileTable, publicProfile, detectRoles, healthCheck, runGuided, researchTabular, score, Network, advise, trafficLight, rng,
+    fitPreprocessor, transform, train, toProbs, detectTargetLeaks};
   root.NFTrain = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

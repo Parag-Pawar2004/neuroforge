@@ -207,7 +207,7 @@
     el.input = h("textarea", {rows: 1, placeholder: "Ask NeuroForge to build, train, explain or solve something…", "aria-label": "Message"}, box);
     const row = h("div", {class: "as-row"}, box);
     const attach = h("button", {class: "as-icon", title: "Attach a CSV dataset or a .nfproj model", "aria-label": "Attach a file", on: {click: () => fileIn.click()}}, row, "📎");
-    const fileIn = h("input", {type: "file", accept: ".csv,.tsv,.txt,.nfproj,.json", hidden: true, on: {change: ev => { [...ev.target.files].forEach(addAttachment); ev.target.value = ""; }}}, row);
+    const fileIn = h("input", {type: "file", accept: ".csv,.tsv,.txt,.nfproj,.json", multiple: true, hidden: true, on: {change: ev => { [...ev.target.files].forEach(addAttachment); ev.target.value = ""; }}}, row);
     void attach;
     h("span", {class: "as-hint"}, row, "Enter to send · Shift+Enter for a new line · / for commands");
     el.send = h("button", {class: "as-send", "aria-label": "Send", title: "Send", on: {click: () => (W.busy ? stopTurn() : submit())}}, row, "↑");
@@ -231,7 +231,7 @@
   function scrollDown(force) { if (force || nearBottom() || W.busy) requestAnimationFrame(() => { el.scroll.scrollTop = el.scroll.scrollHeight; }); }
   function autosize() { el.input.style.height = "auto"; el.input.style.height = Math.min(220, el.input.scrollHeight) + "px"; }
 
-  const SLASH = [["/build", "design a model from a description"], ["/train", "train on the loaded data"], ["/research", "run the AutoResearch agents"], ["/code", "show the generated PyTorch"],
+  const SLASH = [["/build", "design a model from a description"], ["/train", "train on the loaded data"], ["/research", "run the AutoResearch agents"], ["/compete", "competition mode: CV, ensembles, submission.csv"], ["/code", "show the generated PyTorch"],
     ["/fix", "apply the compiler's fix"], ["/explain", "explain a block or concept"], ["/export", "export and prove equivalence"], ["/data", "load a sample dataset (churn, houses…)"],
     ["/pinn", "solve a PDE (heat, burgers, poisson, oscillator, inverse)"], ["/ode", "fit dynamics (lotka, pendulum, spiral)"], ["/gnn", "graph learning (community, karate)"],
     ["/blocks", "list building blocks"], ["/compare", "compare the last two runs"], ["/studio", "open the visual editor"], ["/help", "what I can do"]];
@@ -305,7 +305,7 @@
      ["▦", "Train on data", "train a model on the churn sample"],
      ["✦", "Let agents find the best model", "run AutoResearch on the houses sample"],
      ["∂", science ? "Solve a physics problem" : "Physics-informed networks", science ? "solve the heat equation with a PINN" : "build a PINN with Fourier features and explain it"],
-     ["⚠", "Fix a broken model", "load the broken_skip example and fix it"],
+     ["🏆", "Kaggle-style competition", "run competition mode on the churn sample"],
      ["?", "Learn a concept", "what is overfitting and how do I avoid it?"]].forEach(([icon, t, prompt]) => {
       const b = h("button", {class: "as-card", on: {click: () => send(prompt)}}, grid);
       h("span", {class: "as-card-i"}, b, icon); const tx = h("span", {}, b); h("b", {}, tx, t); h("small", {}, tx, prompt);
@@ -341,7 +341,7 @@
   }
   const TOOL_LABEL = {build_model: "Designing the model", edit_model: "Editing the model", load_example: "Loading the example", compile_model: "Type-checking",
     apply_fix: "Applying the compiler's fix", show_code: "Generating PyTorch code", explain: "Explaining", list_blocks: "Listing building blocks",
-    load_dataset: "Reading the dataset", set_target: "Setting the target column", train_model: "Training", auto_research: "Running AutoResearch agents",
+    load_dataset: "Reading the dataset", set_target: "Setting the target column", train_model: "Training", auto_research: "Running AutoResearch agents", compete: "Running Competition mode",
     solve_science: "Solving", export_model: "Exporting", compare_runs: "Comparing runs", open_studio: "Opening the Studio"};
   function stepShell(parent, tool, input) {
     const box = h("div", {class: "as-step running"}, parent);
@@ -409,8 +409,10 @@
   }
 
   // ================================================================== tools
-  async function readAttachment(kind) {
-    const i = W.attachments.findIndex(a => a.kind === kind); if (i < 0) return null;
+  async function readAttachment(kind, prefer) {
+    let i = -1;
+    if (prefer) for (const re of prefer) { i = W.attachments.findIndex(a => a.kind === kind && re.test(a.name)); if (i >= 0) break; }
+    if (i < 0) i = W.attachments.findIndex(a => a.kind === kind); if (i < 0) return null;
     const a = W.attachments.splice(i, 1)[0]; renderAttachments();
     return {name: a.name, text: await a.file.text()};
   }
@@ -448,6 +450,7 @@
       if (STATIC) {
         if (kind === "runs") root.NFBrowser.subscribe(id, handle);
         else if (kind === "research") root.NFBrowser.subscribeResearch(id, handle);
+        else if (kind === "compete") root.NFBrowser.subscribeCompete(id, handle);
         return;
       }
       const proto = location.protocol === "https:" ? "wss" : "ws";
@@ -595,7 +598,7 @@
         if (!s) throw new Error(`There's no sample "${sample}". Samples: ${W.samples.map(x => x.id).join(", ")}.`);
         name = s.id + ".csv"; text = s.make(); preferred = preferred || s.target;
       } else {
-        const a = await readAttachment("csv");
+        const a = await readAttachment("csv", [/train/i, /^(?!.*(test|sample|submission)).*$/i]);
         if (!a) throw new Error("Attach a CSV first (📎), or name a sample: " + W.samples.map(x => x.id).join(", ") + ".");
         name = a.name; text = a.text;
       }
@@ -656,6 +659,94 @@
       if (res.graph) h("button", {class: "as-mini", on: {click: () => { setGraph(res.graph); U.toast("Loaded the trained architecture as the current model.", "ok"); }}}, dl, "Use this architecture");
       return {summary: {test: res.test, ci: res.ci, baseline: base, comparison: res.comparison, top_features: Object.fromEntries(feats), advice: (res.advice || []).map(a => a.title), epochs: (res.history || []).length},
         label: `Trained: test ${metric} ${fmt(res.test[metric])}`, say: `**${res.comparison}**${feats.length ? ` The most influential column is **${feats[0][0]}**.` : ""}${(res.advice || []).length ? ` The Advisor has ${res.advice.length} tip(s) on the card.` : ""}`};
+    },
+    async compete({metric, folds, tune_trials, fast, cv, group_col, time_col, practice}, c) {
+      if (!W.dataset) throw new Error("Load the training data first: attach train.csv (plus test.csv and sample_submission.csv for a submission file) or say “load the churn sample”.");
+      // test / sample submission: newly attached files, else the ones from an earlier competition run on this dataset
+      const take = async re => { const i = W.attachments.findIndex(a => a.kind === "csv" && re.test(a.name)); if (i < 0) return null; const a = W.attachments.splice(i, 1)[0]; renderAttachments(); return {name: a.name, text: await a.file.text()}; };
+      const sA = await take(/sample|submission/i), tA = await take(/test/i) || (sA ? await take(/./) : null);
+      const comp = W.competition && W.competition.dataset === W.dataset.id ? W.competition : {dataset: W.dataset.id};
+      if (tA) comp.test = {id: (await uploadDataset(tA.name, tA.text, null)).dataset_id, name: tA.name};
+      if (sA) comp.sample = {id: (await uploadDataset(sA.name, sA.text, null)).dataset_id, name: sA.name};
+      W.competition = comp;
+      const usePractice = !comp.test && practice !== false;
+      const body = {dataset_id: W.dataset.id, target: W.dataset.target, test_id: comp.test ? comp.test.id : null, sample_id: comp.sample ? comp.sample.id : null,
+        metric: metric || null, folds: folds || 5, tune_trials: tune_trials || 0, fast: !!fast, cv: cv || "auto", group_col: group_col || null, time_col: time_col || null, practice: usePractice ? 0.2 : 0};
+      const r = await api("/api/compete", body);
+      const id = r.compete_id; W.cancelers.push(() => api(`/api/compete/${id}/cancel`, {}).catch(() => {}));
+      const planBox = h("div", {class: "as-plan"}, c.card), status = h("div", {class: "as-live"}, c.card, "planning…"), prog = h("div", {class: "as-prog"}, c.card), bar = h("i", {}, prog);
+      const warnBox = h("div", {}, c.card), board = h("div", {}, c.card), scores = {};
+      let plan = null, totalFolds = 1, doneFolds = 0, mInfo = null;
+      const drawBoard = () => {
+        board.innerHTML = ""; const rows = Object.values(scores).filter(x => x.folds.length);
+        if (!rows.length || !mInfo) return;
+        const gib = mInfo.greater_is_better, avg = x => x.folds.reduce((a, b) => a + b, 0) / x.folds.length;
+        rows.sort((a, b) => gib ? avg(b) - avg(a) : avg(a) - avg(b));
+        h("h4", {}, board, `Cross-validated ${mInfo.label} (${gib ? "higher" : "lower"} is better)`);
+        bars(board, rows.map((x, i) => ({label: `${x.label}${x.folds.length < plan.cv.folds ? ` · fold ${x.folds.length}/${plan.cv.folds}` : ""}`, value: avg(x), cls: i === 0 ? "best" : ""})), {digits: 4});
+      };
+      const warn = text => h("div", {class: "as-warn"}, warnBox, text);
+      await subscribe("compete", id, e => {
+        const s = e.stage;
+        if (s === "plan") {
+          plan = e; mInfo = e.metric; totalFolds = Math.max(1, e.cv.folds * e.models.length);
+          planBox.innerHTML = "";
+          h("h4", {}, planBox, "Plan");
+          const ul = h("ul", {class: "as-steps"}, planBox);
+          [`**${e.task}** task on ${e.rows.toLocaleString()} rows${e.test_rows ? ` · test ${e.test_rows.toLocaleString()} rows` : body.practice ? " · 20% hidden as a practice leaderboard" : ""}`,
+            `metric **${e.metric.label}**${metric ? "" : " (default for this task; ask for another, e.g. “use log loss”)"}`,
+            e.cv.note, `models: ${e.models.map(m => m.label).join(", ")}`,
+            ...(e.excluded.length ? [`left out: ${e.excluded.map(x => x.name).join(", ")}`] : []), ...(e.engineered.length ? [`new features from: ${e.engineered.map(x => x.name).join(", ")}`] : [])]
+            .forEach(t => { const li = h("li", {}, ul); li.innerHTML = md(t).replace(/^<p>|<\/p>$/g, ""); });
+          status.textContent = "auditing the data…";
+        } else if (s === "audit") {
+          (e.leaks || []).forEach(l => warn(l.message));
+          if (e.shift && e.shift.sentence) (e.shift.level === "none" ? h("p", {class: "muted small"}, warnBox, "✓ " + e.shift.sentence) : warn(e.shift.sentence));
+          if (e.duplicates && e.duplicates.train_test_overlap) warn(`${e.duplicates.train_test_overlap} test rows are exact copies of training rows.`);
+        } else if (s === "tune_start") status.textContent = `tuning gradient boosting (${e.trials} trials)…`;
+        else if (s === "tune_trial") status.textContent = `tuning: trial ${e.trial + 1}${e.pruned ? " (stopped early: not promising)" : ""} · ${fmt(e.value)}`;
+        else if (s === "model_start") { scores[e.model] = {label: e.label, folds: []}; status.textContent = `training ${e.label}…`; }
+        else if (s === "fold") { (scores[e.model] = scores[e.model] || {label: e.model, folds: []}).folds.push(e.score); doneFolds++; bar.style.width = Math.min(100, 100 * doneFolds / totalFolds) + "%"; status.textContent = `${scores[e.model].label}: fold ${e.fold}/${e.of} · ${fmt(e.score)}`; drawBoard(); scrollDown(); }
+        else if (s === "model_failed") warn(`${e.model} failed: ${e.error}`);
+        else if (s === "model_skipped") h("p", {class: "muted small"}, warnBox, `${e.model} skipped: ${e.reason}`);
+        else if (s === "ensemble") status.textContent = `combining: chose ${e.chosen.method}`;
+        else if (s === "note") h("p", {class: "muted small"}, warnBox, e.message);
+        else if (s === "error") status.textContent = "error: " + e.message;
+      });
+      const out = await api("/api/compete/" + id), res = out.result;
+      if (!res || res.stopped) throw new Error(out.error || "Competition mode was stopped.");
+      bar.style.width = "100%"; prog.classList.add("done"); status.textContent = `finished in ${Math.round(res.seconds)} s`;
+      const m = res.metric, best = res.leaderboard.filter(b => b.status === "done").reduce((a, b) => (m.greater_is_better ? b.cv_mean > a.cv_mean : b.cv_mean < a.cv_mean) ? b : a);
+      tiles(c.card, [["Honest CV " + m.label, fmt(res.blend.honest), res.blend.method, "good"], ["Best single model", fmt(best.cv_mean), `${best.label} ± ${fmt(best.cv_std)}`],
+        res.practice ? ["Practice leaderboard", fmt(res.practice.score), `CV said ${fmt(res.practice.cv)}`] : res.submission_rows ? ["submission.csv", res.submission_rows.toLocaleString() + " rows", res.submission_note] : ["Time", Math.round(res.seconds) + " s", ""]]);
+      const opt = h("table", {class: "as-params"}, c.card), hr = h("tr", {}, h("thead", {}, opt)); ["combination", "honest score", "in-sample"].forEach(x => h("th", {}, hr, x));
+      const tb = h("tbody", {}, opt);
+      res.blend_options.forEach(o => { const tr = h("tr", {}, tb); h("td", {}, tr, o.method + (o.method === res.blend.method ? " ✓" : "")); h("td", {class: "mono"}, tr, fmt(o.honest)); h("td", {class: "mono muted"}, tr, fmt(o.oof_score)); });
+      h("p", {class: "muted small"}, c.card, "Honest = weights chosen on half the rows and scored on the other half, so the choice can't flatter itself.");
+      if (Object.keys(res.blend.weights).length > 1) h("p", {class: "small"}, c.card, "Weights: " + Object.entries(res.blend.weights).map(([k, v]) => `${k} ${(100 * v).toFixed(0)}%`).join(" · "));
+      h("p", {class: "as-verdict"}, c.card, res.uncertainty.sentence);
+      if (res.audit.label_issues && res.audit.label_issues.count) warn(res.audit.label_issues.sentence);
+      (res.warnings || []).filter(w => !/adversarial|predicts the target/.test(w)).forEach(warn);
+      const imp = Object.entries(res.importance || {}).slice(0, 6);
+      if (imp.length) { h("h4", {}, c.card, "What drives predictions (score drop when a column is shuffled)"); bars(c.card, imp.map(([k, v]) => ({label: k, value: v})), {digits: 4}); }
+      const dl = h("div", {class: "as-actions"}, c.card);
+      const names = STATIC ? Object.keys(res.files || {}) : (res.files || []);
+      const order = ["submission.csv", "MODEL_CARD.md", "oof_predictions.csv", "result.json"];
+      order.filter(f => names.includes(f) && !(res.practice && f === "submission.csv")).forEach(f => {
+        if (STATIC) { const file = root.NFBrowser.competeFile(id, f); h("button", {class: "as-mini" + (f === "submission.csv" ? " primary" : ""), on: {click: () => U.downloadText(f, file.text, file.type)}}, dl, "⇩ " + f); }
+        else h("a", {class: "dl", href: `/api/compete/${id}/files/${f}`, download: f}, dl, "⇩ " + f);
+      });
+      if (res.card) h("button", {class: "as-mini", on: {click: () => U.modal("Model card", body2 => { const d = h("div", {class: "md"}, body2); d.innerHTML = md(res.card); }, {wide: true})}}, dl, "Read the model card");
+      W.lastCompete = {id, score: res.blend.honest, metric: m.name};
+      return {summary: {task: res.task, metric: m.name, honest_cv: res.blend.honest, chosen: res.blend.method, weights: res.blend.weights, best_single: {model: best.label, cv_mean: best.cv_mean, cv_std: best.cv_std},
+          leaderboard: res.leaderboard.map(b => ({model: b.label, cv_mean: b.cv_mean, status: b.status})), practice: res.practice, uncertainty: res.uncertainty.sentence,
+          audit: {leaks: (res.audit.leaks || []).map(l => l.column), shift: res.audit.shift && res.audit.shift.level, label_issues: res.audit.label_issues && res.audit.label_issues.count},
+          top_features: Object.fromEntries(imp), submission_rows: res.submission_rows, warnings: res.warnings},
+        label: `Competition: ${m.label} ${fmt(res.blend.honest)}`,
+        say: `Honest cross-validated **${m.label}: ${fmt(res.blend.honest)}** using ${res.blend.method}` + (res.blend.method === "best single model" ? ` (${best.label})` : "") + `.` +
+          (res.practice ? ` On the hidden practice rows it scored **${fmt(res.practice.score)}**, ${Math.abs(res.practice.gap) < Math.abs(0.05 * res.practice.cv) + 1e-9 ? "close to" : "different from"} the CV estimate.` : "") +
+          (res.submission_rows && !res.practice ? ` **submission.csv** is ready (${res.submission_rows.toLocaleString()} rows; ${res.submission_note}).` : comp.test ? "" : " Attach **test.csv** (and **sample_submission.csv**) to get a real submission file.") +
+          ((res.audit.leaks || []).length ? ` ⚠ Possible leak in **${res.audit.leaks[0].column}**.` : "") + (res.browser ? " The browser runs 3 models; the Python app adds LightGBM, XGBoost, CatBoost, Optuna tuning and stacking." : "")};
     },
     async auto_research({budget_s, rounds}, c) {
       if (!W.dataset) throw new Error("Load a dataset first: attach a CSV or say “load the houses sample”.");

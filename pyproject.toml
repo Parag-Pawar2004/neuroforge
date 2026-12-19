@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "neuroforge"
-version = "2.3.0"
+version = "2.4.0"
 description = "A visual neural-architecture compiler and training studio (MLP, CNN, Transformer, RNN, GNN, Neural ODE, PINN): typed IR, meta-device shape inference, Rust-style diagnostics, verified exports."
 readme = "README.md"
 requires-python = ">=3.11"

@@ -24,6 +24,7 @@ SCRIPTS = [
     "engine.js",
     "train.js",
     "research.js",
+    "compete.js",
     "browser_backend.js",
     "app.js",
     "research_ui.js",
