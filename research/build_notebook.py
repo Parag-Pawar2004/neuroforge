@@ -66,7 +66,7 @@ code(r"""
 # ============================== CONFIGURATION (the only cell you may need to edit) ==============================
 MODE = "standard"          # "smoke" (≈5 min check) | "standard" (≈4–7 h) | "full" (≈10–12 h, Kaggle limit!)
 EXPERIMENTS = ["E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E10"]
-NEUROFORGE_SOURCE = "git+https://github.com/Parag-Pawar2004/neuroforge@v2.4.0"
+NEUROFORGE_SOURCE = "git+https://github.com/Parag-Pawar2004/neuroforge@ab178667e2a0775e3c34f9d7c88033afde8c68da"  # 2.4.0
 MAX_HOURS = {"smoke": 0.5, "standard": 8.0, "full": 11.0}[MODE]   # stop scheduling new work after this
 ALPHA = 0.05               # family-wise error rate (Holm)
 EQUIVALENCE = 0.005        # |median relative effect| below 0.5% = no practical difference
